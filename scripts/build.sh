@@ -11,6 +11,6 @@ cp Resources/Info.plist "$APP/Contents/"
 cp Vendor/Models/* "$APP/Contents/Resources/Models/"
 cp Vendor/TinyASR-LICENSE "$APP/Contents/Resources/"
 if security find-identity -p codesigning | grep -q '"TinyFlow Local"'; then ID="TinyFlow Local"; else
-  ID=-; echo "note: ad-hoc signed, so macOS will ask for Accessibility again after each rebuild (see README)"; fi
+  ID=-; echo "note: ad-hoc signed, so macOS will ask for Accessibility again after each rebuild (see docs/troubleshooting.md)"; fi
 codesign --force --sign "$ID" "$APP"
 echo "built $PWD/$APP"
