@@ -53,7 +53,7 @@ before=$(cat "$out/typed")
 xdotool keydown $right_ctrl
 wait_for "the third recording to start" 10 count_is log listening 3
 sleep 1
-xdotool key 9 # Esc
+xdotool key Escape
 sleep 0.5
 xdotool keyup $right_ctrl
 sleep 3
