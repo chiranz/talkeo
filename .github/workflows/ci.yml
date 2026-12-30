@@ -1,4 +1,5 @@
 # Runs the real setup script on each system, then turns a recorded sentence into text with the result.
+# On Windows and Linux it also holds the key, speaks into a virtual microphone and checks the pasted text.
 name: CI
 on: [push, pull_request]
 permissions:
@@ -6,6 +7,7 @@ permissions:
 jobs:
   linux:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
@@ -14,6 +16,9 @@ jobs:
       - run: ./setup.sh --yes
       - run: cargo test --release --locked --manifest-path desktop/Cargo.toml
       - run: build/tinyflow/tinyflow transcribe Tests/TinyFlowCoreTests/Fixtures/dictation.wav | tee /dev/stderr | grep -q "pull request"
+      - run: sudo apt-get install -y xvfb xdotool xterm xclip libasound2-plugins
+      - uses: LABSN/sound-ci-helpers@19599c3a177e6420c061a473b5aa63d1bc73c925
+      - run: xvfb-run -a Tests/end-to-end/linux.sh
   windows:
     runs-on: windows-latest
     steps:
@@ -26,6 +31,9 @@ jobs:
           $text = build/tinyflow/tinyflow.exe transcribe Tests/TinyFlowCoreTests/Fixtures/dictation.wav
           $text
           if ("$text" -notmatch 'pull request') { exit 1 }
+      - uses: LABSN/sound-ci-helpers@19599c3a177e6420c061a473b5aa63d1bc73c925
+      - shell: powershell
+        run: ./Tests/end-to-end/windows.ps1
   mac:
     runs-on: macos-latest
     steps:
