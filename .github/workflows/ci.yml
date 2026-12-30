@@ -1,0 +1,34 @@
+# Runs the real setup script on each system, then turns a recorded sentence into text with the result.
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  linux:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./setup.sh --yes
+      - run: cargo test --release --locked --manifest-path desktop/Cargo.toml
+      - run: build/tinyflow/tinyflow transcribe Tests/TinyFlowCoreTests/Fixtures/dictation.wav | tee /dev/stderr | grep -q "pull request"
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: ./setup.ps1 -Yes
+      - run: cargo test --release --locked --manifest-path desktop/Cargo.toml
+      - shell: powershell
+        run: |
+          $text = build/tinyflow/tinyflow.exe transcribe Tests/TinyFlowCoreTests/Fixtures/dictation.wav
+          $text
+          if ("$text" -notmatch 'pull request') { exit 1 }
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./setup.sh --yes
+      - run: swift test

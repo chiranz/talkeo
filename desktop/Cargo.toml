@@ -1,0 +1,27 @@
+[package]
+name = "tinyflow"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Voice typing for Windows and Linux"
+license = "MIT"
+publish = false
+
+[dependencies]
+hound = "3.5"
+regex = "1"
+tinyasr = { path = "../Vendor/tinyasr" } # put there by the setup scripts
+
+# On the Mac this crate only transcribes files and runs its tests: the app there is the Swift one.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+arboard = "3.6"
+cpal = "0.18"
+enigo = { version = "0.6", default-features = false, features = ["x11rb"] }
+rdev = "0.5"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+evdev = "0.13"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
