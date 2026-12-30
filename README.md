@@ -36,7 +36,7 @@ This is a broad permission: it lets an app read what you type and control your M
 
 ### Windows
 
-Not yet tested on a real PC. Install [git](https://git-scm.com/downloads), then paste this into PowerShell:
+Install [git](https://git-scm.com/downloads), then paste this into PowerShell:
 
 ```powershell
 git clone https://github.com/chiranz/tiny-flow tiny-flow
