@@ -50,6 +50,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !permissions.allGranted { window.show(.settings) }
     }
 
+    /// Closing the window is not quitting: the key keeps working, and the menu bar icon has Quit.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
     func applicationWillTerminate(_ notification: Notification) { history.finish() }
 
     func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -96,6 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         edit.addItem(withTitle: "Paste", action: #selector(NSText.paste), keyEquivalent: "v")
         edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll), keyEquivalent: "a")
         edit.addItem(withTitle: "Close", action: #selector(NSWindow.performClose), keyEquivalent: "w")
+        edit.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize), keyEquivalent: "m")
         let main = NSMenu()
         main.addItem(NSMenuItem())
         let item = NSMenuItem()

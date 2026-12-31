@@ -12,24 +12,32 @@ final class Navigation: ObservableObject {
 
 @MainActor
 final class MainWindow {
-    private let window: NSWindow
+    let window: NSWindow
     private let navigation = Navigation()
+    private var closing: NSObjectProtocol?
 
     init(settings: Settings, permissions: Permissions, history: History) {
-        window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .fullSizeContentView],
+        window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: true)
         window.title = "TinyFlow"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: .darkAqua)
+        // The green button makes it as tall as the screen. A full screen would be mostly empty.
+        window.collectionBehavior = .fullScreenNone
         window.contentView = NSHostingView(rootView: MainView(
             settings: settings, permissions: permissions, history: history, navigation: navigation))
+        window.setContentSize(NSSize(width: 500, height: 680))
+        // Dictation carries on without the window, but a recording would play on with no way to stop it.
+        closing = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification, object: window, queue: .main
+        ) { [weak history] _ in MainActor.assumeIsolated { history?.stop() } }
     }
 
     func show(_ tab: Navigation.Tab) {
         navigation.tab = tab
-        if !window.isVisible { window.center() }
+        if window.isMiniaturized { window.deminiaturize(nil) } else if !window.isVisible { window.center() }
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         // Otherwise the dictionary starts out focused and stray typing would edit it.
@@ -62,8 +70,9 @@ struct MainView: View {
             case .settings: ScrollView { settingsPage }
             }
         }
-        // Fixed, or a long history would make the window taller than the screen.
-        .frame(width: 500, height: 680)
+        .frame(width: 500)
+        // Up to the window, or a long history would make it taller than the screen.
+        .frame(minHeight: 480, idealHeight: 680, maxHeight: .infinity)
         .background(Neon.ink)
         .tint(Neon.colors[1])
     }
