@@ -49,7 +49,8 @@ try {
     $before = Read-Typed
     Send-RightCtrl $true
     Wait-For 'the third recording to start' 10 { (Get-ListeningCount) -eq 3 }
-    Start-Sleep 1
+    # With speech, or nothing would be typed even if Esc did not work.
+    (New-Object Media.SoundPlayer $recording).PlaySync()
     Send-Escape
     Send-RightCtrl $false
     Start-Sleep 3

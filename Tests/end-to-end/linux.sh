@@ -56,7 +56,8 @@ sleep 2
 before=$(cat "$out/typed")
 xdotool keydown $right_ctrl
 wait_for "the third recording to start" 10 count_is log listening 3
-sleep 1
+# With speech, or nothing would be typed even if Esc did not work.
+paplay "$recording"
 xdotool key Escape
 sleep 0.5
 xdotool keyup $right_ctrl
