@@ -1,6 +1,9 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { Copy } from "./copy";
 import { HoldToTalk } from "./hold-to-talk";
+import { Meme } from "./meme";
+import { Dictionary, HistorySwitch, Offline, Permissions } from "./walkthrough";
 
 const REPO = "https://github.com/chiranz/talkeo";
 
@@ -66,69 +69,77 @@ export default function Page() {
   return (
     <>
       <header className="top wrap">
-        <span className="name">Talkeo</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <span className="name"><img src="/icon.svg" alt="" width={32} height={32} />Talkeo</span>
         <a href={REPO}>GitHub</a>
       </header>
 
       <main>
         <section className="hero wrap">
+          <HoldToTalk />
           <div className="pitch">
-            <h1>Hold a key. Talk. Let&nbsp;go.</h1>
+            <p>Talkeo types what you say, in any app. Free, open source, and offline after setup.</p>
             <div>
-              <p>
-                Your words appear where the cursor is, in any app. Talkeo is free and open source, and your voice never
-                leaves your computer.
-              </p>
-              <a className="button" href="#install">Install from source</a>
+              <a className="button" href="#install"><span aria-hidden="true" />Build from source</a>
+              <small>Mac, Windows and Linux. No ready-made download yet.</small>
             </div>
           </div>
-          <HoldToTalk />
+          <p className="demo-note" id="demo-note">
+            The key plays an example. It never uses your microphone. On Windows and Linux, the key is Right Ctrl.
+          </p>
         </section>
 
         <Video />
 
-        <section className="wrap split">
-          <h2>It stays on your computer</h2>
-          <div className="prose">
-            <p>
-              Setup downloads a speech model once. After that Talkeo works with the network off. There is no account and
-              no server to send your voice to.
-            </p>
-            <p>
-              Sound is turned into text and then discarded. On the Mac you can choose to keep a history. It is off until
-              you turn it on.
-            </p>
+        <Meme />
+
+        <section className="wrap tour">
+          <div>
+            <h2>Your voice stays here.</h2>
+            <p>No account. No server. After setup, no internet.</p>
           </div>
+          <Offline />
         </section>
 
-        <section className="wrap split">
-          <h2>Teach it your words</h2>
-          <div className="prose">
-            <p>Names and jargon go in a plain list. One line is a word to listen for, or a correction to make.</p>
-            <dl className="words">
-              <div><dt>you say</dt><dd>next js</dd></div>
-              <div><dt>it writes</dt><dd>Next.js</dd></div>
-            </dl>
+        <section className="wrap tour">
+          <div>
+            <h2>Keep it, or don’t.</h2>
+            <p>On the Mac, history is off until you turn it on.</p>
           </div>
+          <HistorySwitch />
         </section>
 
-        <section className="wrap split">
-          <h2>Before you install</h2>
-          <ul className="prose limits">
-            <li><strong>English only.</strong></li>
-            <li><strong>It writes what you said.</strong> No AI rewrites your sentences.</li>
-            <li><strong>You build it yourself for now.</strong> The setup script does the work. There is no ready-made download yet.</li>
-            <li>
-              <strong>The Mac app needs a broad permission.</strong> It would let an app read what you type and control your
-              Mac. Talkeo uses it to notice the key, look at the text field you are in, and paste. You can{" "}
-              <a href={REPO}>read the code</a>.
-            </li>
-            <li><strong>On Windows and Linux, don’t dictate passwords.</strong> Talkeo can’t recognise password fields there.</li>
+        <section className="wrap tour">
+          <div>
+            <h2>Teach it your words.</h2>
+            <p>One line fixes a word for good.</p>
+          </div>
+          <Dictionary />
+        </section>
+
+        <section className="wrap tour">
+          <div>
+            <h2>Two permissions.</h2>
+            <p>
+              On the Mac, the second is a broad one: it lets an app read what you type and control your Mac. Talkeo uses it
+              to notice the key, look at the text field you are in, and paste. <a href={REPO}>Read the code</a>.
+            </p>
+          </div>
+          <Permissions />
+        </section>
+
+        <section className="wrap know">
+          <h2>Good to know.</h2>
+          <ul>
+            <li>English only.</li>
+            <li>No AI rewrites your words.</li>
+            <li>On Windows and Linux, don’t dictate passwords. Talkeo can’t recognise password fields there.</li>
           </ul>
         </section>
 
         <section className="wrap install" id="install">
-          <h2>Install from source</h2>
+          <h2>Build it yourself.</h2>
+          <p>Paste this. The setup script does the work.</p>
           <div className="systems">
             {SYSTEMS.map(({ id, name }, i) => (
               <input key={id} type="radio" name="system" id={id} aria-label={name} defaultChecked={i === 0} />
@@ -140,10 +151,10 @@ export default function Page() {
               <div className="system" data-system={system.id} key={system.id}>
                 <p>{system.needs}</p>
                 <figure>
-                  <figcaption>{system.where}</figcaption>
-                  <pre tabIndex={0}><code>{system.code}</code></pre>
+                  <figcaption>{system.where} <Copy text={system.code} /></figcaption>
+                  <pre><code>{system.code}</code></pre>
                 </figure>
-                <p>{system.then} <a href={system.link.href}>{system.link.label}</a></p>
+                <p className="soft">{system.then} <a href={system.link.href}>{system.link.label}</a></p>
               </div>
             ))}
           </div>
@@ -152,12 +163,8 @@ export default function Page() {
 
       <footer className="wrap foot">
         <p>
-          Built by <a href="https://chiranjibi.me">Chiranjibi</a>, who wanted an open alternative to paid dictation apps
-          such as Wispr Flow. Talkeo is not connected to them.
-        </p>
-        <p>
-          <a href={`${REPO}/blob/main/LICENSE`}>MIT license</a>. Made possible by{" "}
-          <a href="https://github.com/dkaraush/tinyasr">TinyASR</a>, from Telegram.
+          Built by <a href="https://chiranjibi.me">Chiranjibi</a>. Made possible by{" "}
+          <a href="https://github.com/dkaraush/tinyasr">TinyASR</a>, from Telegram. <a href={`${REPO}/blob/main/LICENSE`}>MIT license</a>.
         </p>
       </footer>
     </>

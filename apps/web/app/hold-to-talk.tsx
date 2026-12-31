@@ -1,36 +1,31 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-// What is said, and what Talkeo writes. They differ where the dictionary has a rule.
-type Word = string | { said: string; written: string };
-
-const SENTENCES: Word[][] = [
-  ["hold", "the", "key,", "say", "what", "you", "mean,", "and", "let", "go."],
-  ["the", { said: "next js", written: "Next.js" }, "build", "is", "green,", "so", "ship", "it", "today."],
-  ["none", "of", "this", "went", "to", "a", "server."],
-];
+const HEADLINE = "Hold a key. Talk. Let go.";
+const SENTENCES = ["Think faster than you type.", "Own your data.", "All local."].map((text) => text.split(" "));
 const WORD_MS = 270;
 const TAP_MS = 250;
-const BARS = 15;
+const BARS = 72;
+const EASE = "cubic-bezier(.16, 1, .3, 1)";
 
-const said = (word: Word) => (typeof word === "string" ? word : word.said).replace(/[.,]$/, "");
-const written = (words: Word[]) => {
-  const text = words.map((word) => (typeof word === "string" ? word : word.written)).join(" ").replace(/,$/, "");
-  return text.charAt(0).toUpperCase() + text.slice(1);
-};
+// The outline of the wave: a few phrases of speech, the same on every visit.
+const loudness = (i: number) => 0.14 + 0.86 * Math.abs(Math.sin(i * 0.23 + 0.5) * Math.sin(i * 0.071 + 1.1)) * (0.6 + 0.4 * Math.abs(Math.sin(i * 1.9)));
 
 type Phase = "idle" | "listening" | "transcribing" | "tapped";
 
-/** Plays an example of a dictation. It never opens the microphone. */
+/** The headline is the text field: hold the key and an example is spoken into it. It never opens the microphone. */
 export function HoldToTalk() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [turn, setTurn] = useState(0);
   const [heard, setHeard] = useState(0);
-  const [inserted, setInserted] = useState<string[]>([]);
+  const [typed, setTyped] = useState<string[]>();
   const startedAt = useRef(0);
   const holding = useRef(false);
   const timers = useRef<number[]>([]);
+  const headline = useRef<HTMLSpanElement>(null);
+  const said = useRef<HTMLParagraphElement>(null);
+  const from = useRef<DOMRect[]>([]);
 
   const sentence = SENTENCES[turn % SENTENCES.length];
 
@@ -41,12 +36,29 @@ export function HoldToTalk() {
   const later = (ms: number, action: () => void) => timers.current.push(window.setTimeout(action, ms));
   useEffect(() => clear, []);
 
+  // Each word flies from where it was heard to its place in the headline.
+  useLayoutEffect(() => {
+    if (!typed || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    headline.current?.querySelectorAll<HTMLElement>("[data-word]").forEach((word, i) => {
+      const start = from.current[i], end = word.getBoundingClientRect();
+      if (!start) return;
+      const x = start.left + start.width / 2 - end.left - end.width / 2, y = start.top + start.height / 2 - end.top - end.height / 2;
+      word.animate(
+        [
+          { transform: `translate(${x}px, ${y}px) scale(${start.height / end.height})`, filter: "blur(0)" },
+          { filter: "blur(5px)", offset: 0.3 },
+          { transform: "none", filter: "blur(0)" },
+        ],
+        { duration: 620, delay: i * 35, easing: EASE, fill: "backwards" },
+      );
+    });
+  }, [typed]);
+
   function press() {
     if (holding.current || phase === "transcribing") return;
     clear();
     holding.current = true;
     startedAt.current = performance.now();
-    if (turn > 0 && turn % SENTENCES.length === 0) setInserted([]);
     setHeard(0);
     setPhase("listening");
     sentence.forEach((_, i) => later((i + 1) * WORD_MS, () => setHeard(i + 1)));
@@ -63,43 +75,43 @@ export function HoldToTalk() {
       later(1800, () => setPhase("idle"));
       return;
     }
+    setHeard(count);
     setPhase("transcribing");
     later(450, () => {
-      setInserted((texts) => [...texts, written(sentence.slice(0, count))]);
+      from.current = [...said.current!.querySelectorAll("[data-heard]")].map((word) => word.getBoundingClientRect());
+      setTyped(sentence.slice(0, count));
       setTurn((n) => n + 1);
       setPhase("idle");
     });
   }
 
+  const label = phase === "tapped" ? "Keep holding" : phase === "listening" && heard === sentence.length ? "Now let go" : "Hold me";
+
   return (
-    <div className="demo" data-phase={phase}>
-      <div className="field">
-        <p>
-          {inserted.map((text, i) => <span key={i}>{text} </span>)}
-          <span className="caret" aria-hidden="true" />
-        </p>
-      </div>
+    <div className="demo" data-phase={phase} data-touched={typed || phase !== "idle" ? "" : undefined}>
+      <h1>
+        <span className="sr-only">{HEADLINE}</span>
+        {/* Every text the headline can hold shares one space, so nothing below it moves. */}
+        <span className="headline" aria-hidden="true">
+          <span className="sizer">Hold a key.<br />Talk. Let go.</span>
+          {SENTENCES.map((words) => words.join(" ")).map((text) => <span className="sizer" key={text}>{text}</span>)}
+          <span className="written" ref={headline} key={turn}>
+            {(typed ?? HEADLINE.split(" ")).map((word, i) => <span key={i}><span data-word>{word}</span> {!typed && i === 2 && <br />}</span>)}
+            <span className="caret" />
+          </span>
+        </span>
+      </h1>
 
-      <div className="stage">
-        <p className="said" aria-hidden="true">
-          {phase === "listening" &&
-            sentence.map((word, i) => <span key={i} data-heard={i < heard || undefined}>{said(word)} </span>)}
-        </p>
-        <div className="bar" aria-hidden="true">
-          {phase === "tapped" ? (
-            <span className="note">Keep holding while you talk</span>
-          ) : (
-            <span className="wave">
-              {Array.from({ length: BARS }, (_, i) => <i key={i} style={{ "--i": i } as React.CSSProperties} />)}
-            </span>
-          )}
-        </div>
-      </div>
+      <p className="said" ref={said} aria-hidden="true">
+        {(phase === "listening" || phase === "transcribing") &&
+          sentence.map((word, i) => <span key={i} data-heard={i < heard ? "" : undefined}>{word}</span>)}
+      </p>
 
-      <div className="keys">
+      <div className="voice">
         <button
           type="button"
-          className="key fn"
+          className="key"
+          aria-label="fn. Hold to play an example"
           aria-describedby="demo-note"
           onPointerDown={(event) => {
             if (event.button !== 0) return;
@@ -128,17 +140,13 @@ export function HoldToTalk() {
           }}
         >
           <span>fn</span>
-          <small>hold me</small>
+          <small>{label}</small>
         </button>
-        <span className="key" aria-hidden="true"><small>control</small></span>
-        <span className="key" aria-hidden="true"><small>option</small></span>
-        <span className="key" aria-hidden="true"><small>command</small></span>
-        <span className="key space" aria-hidden="true" />
+        <div className="wave" aria-hidden="true">
+          {Array.from({ length: BARS }, (_, i) => <i key={i} style={{ "--i": i, "--h": loudness(i).toFixed(3) } as React.CSSProperties} />)}
+        </div>
       </div>
-      <p className="demo-note" id="demo-note">
-        This plays an example. The page never uses your microphone.
-      </p>
-      <p className="sr-only" aria-live="polite">{inserted.at(-1)}</p>
+      <p className="sr-only" aria-live="polite">{typed?.join(" ")}</p>
     </div>
   );
 }
