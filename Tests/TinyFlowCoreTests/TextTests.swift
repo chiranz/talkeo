@@ -97,4 +97,28 @@ final class TextTests: XCTestCase {
             XCTAssertTrue(text.contains(phrase), "missing: \(phrase)")
         }
     }
+
+    /// The engine only listens for 32 words, so a long dictionary must not crowd out the newest ones.
+    func testNewestWordIsHeardWithALongDictionary() throws {
+        let others = """
+        Podman Phoenix Kafka Svelte Kibana Django Elixir Webpack Hadoop GraphQL
+        Rails Tailwind Postgres MongoDB Ollama Terraform Ansible Cloudflare Airflow Vercel
+        Tenzing Pytorch RabbitMQ Snowflake Elasticsearch FastAPI Grafana MySQL Jenkins Flask
+        SQLite Cassandra Kubernetes Prometheus Erlang JavaScript Zustand Logstash Docker Nginx
+        Kalimpong Laravel Symfony Supabase Prisma Anthropic Databricks Sinatra Redis
+        """.split(whereSeparator: \.isWhitespace).map(String.init)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("tinyflow-\(UUID()).wav")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let say = try Process.run(URL(fileURLWithPath: "/usr/bin/say"), arguments: [
+            "-v", "Daniel", "-o", file.path, "--data-format=LEI16@16000", "The train to Siliguri leaves at nine."])
+        say.waitUntilExit()
+        let audio = try? AVAudioFile(forReading: file)
+        guard say.terminationStatus == 0, let audio, audio.length > 16_000 else { throw XCTSkip("this Mac lacks the voice") }
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: AVAudioFrameCount(audio.length)))
+        try audio.read(into: buffer)
+        let session = try SpeechEngine(modelsDirectory: Self.models).makeSession(hints: others + ["Siliguri"])
+        _ = try session.push(Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength))))
+        let text = try session.finish()
+        XCTAssertTrue(text.contains("Siliguri"), text)
+    }
 }

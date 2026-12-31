@@ -39,8 +39,11 @@ pub struct Speech {
 impl Speech {
     pub fn new(models: &'static Models, rate: u32, words: &WordList) -> Result<Speech> {
         let mut session = Session::new(models, "en", Options::default())?;
-        if !words.hints.is_empty() {
-            session.set_context(&[(&words.hints.join(" "), 1.0)], DEFAULT_CONTEXT_SCORE);
+        // The engine uses 32 words. The newest are last in the dictionary, and matter most.
+        let hints: Vec<&str> = words.hints.iter().flat_map(|line| line.split_whitespace()).collect();
+        if !hints.is_empty() {
+            let newest = hints[hints.len().saturating_sub(32)..].join(" ");
+            session.set_context(&[(&newest, 1.0)], DEFAULT_CONTEXT_SCORE);
         }
         Ok(Speech { session, resampler: Resampler::new(rate), committed: vec![], pending: vec![], heard_sound: false })
     }

@@ -40,8 +40,11 @@ public final class SpeechSession {
         else { throw EngineError(message: String(cString: error)) }
         self.engine = engine
         self.handle = handle
-        if !hints.isEmpty {
-            tinyasr_session_set_context(handle, hints.joined(separator: " "), nil, nil, 0)
+        // The engine uses 32 words. The newest are last in the dictionary, and matter most.
+        let words = hints.flatMap { $0.split(separator: " ") }.suffix(32)
+        if !words.isEmpty {
+            // As the description: in a title the engine also listens for pairs of neighbours, which fill up the 32.
+            tinyasr_session_set_context(handle, nil, words.joined(separator: " "), nil, 0)
         }
     }
 
