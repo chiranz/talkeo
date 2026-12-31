@@ -1,6 +1,6 @@
 import AppKit
 import Combine
-import TinyFlowCore
+import TalkeoCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -76,7 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func showStatus(_ phase: Dictation.Phase) {
         let name = phase.isListening ? "waveform.circle.fill" : "waveform"
-        status.button?.image = NSImage(systemSymbolName: name, accessibilityDescription: "TinyFlow")
+        status.button?.image = NSImage(systemSymbolName: name, accessibilityDescription: "Talkeo")
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -90,7 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(withTitle: "History…", action: #selector(openHistory), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
-        menu.addItem(withTitle: "Quit TinyFlow", action: #selector(NSApplication.terminate), keyEquivalent: "q")
+        menu.addItem(withTitle: "Quit Talkeo", action: #selector(NSApplication.terminate), keyEquivalent: "q")
     }
 
     @objc private func copyLast() { dictation.copyLast() }
@@ -100,8 +100,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Without an Edit menu, Cmd+V does nothing in the app's own text fields.
     private static func mainMenu() -> NSMenu {
         let app = NSMenu()
-        app.addItem(withTitle: "Hide TinyFlow", action: #selector(NSApplication.hide), keyEquivalent: "h")
-        app.addItem(withTitle: "Quit TinyFlow", action: #selector(NSApplication.terminate), keyEquivalent: "q")
+        app.addItem(withTitle: "Hide Talkeo", action: #selector(NSApplication.hide), keyEquivalent: "h")
+        app.addItem(withTitle: "Quit Talkeo", action: #selector(NSApplication.terminate), keyEquivalent: "q")
         let edit = NSMenu(title: "Edit")
         edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
         edit.addItem(withTitle: "Cut", action: #selector(NSText.cut), keyEquivalent: "x")

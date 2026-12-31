@@ -1,7 +1,7 @@
 import Carbon
 import XCTest
-@testable import TinyFlow
-@testable import TinyFlowCore
+@testable import Talkeo
+@testable import TalkeoCore
 
 @MainActor
 final class DictationTests: XCTestCase {
@@ -22,7 +22,7 @@ final class DictationTests: XCTestCase {
     }
 
     private func settings() throws -> Settings {
-        let name = "tinyflow.tests.\(UUID())"
+        let name = "talkeo.tests.\(UUID())"
         addTeardownBlock { UserDefaults().removePersistentDomain(forName: name) }
         return Settings(defaults: try XCTUnwrap(UserDefaults(suiteName: name)))
     }

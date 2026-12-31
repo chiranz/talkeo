@@ -1,5 +1,5 @@
 import XCTest
-@testable import TinyFlowCore
+@testable import TalkeoCore
 
 final class CorrectionTests: XCTestCase {
     /// Like a real spelling dictionary, it knows some names, with their capital only.

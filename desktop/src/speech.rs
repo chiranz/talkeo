@@ -19,7 +19,7 @@ pub fn load_models() -> Result<&'static Models> {
 }
 
 fn models_folder() -> Result<PathBuf> {
-    if let Some(folder) = std::env::var_os("TINYFLOW_MODELS") {
+    if let Some(folder) = std::env::var_os("TALKEO_MODELS") {
         return Ok(folder.into());
     }
     let program = std::env::current_exe()?.canonicalize()?;
@@ -131,7 +131,7 @@ mod tests {
     #[test]
     fn real_speech() {
         let words = WordList::parse("TypeScript\nnext js => Next.js\npostguzz => Postgres");
-        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../Tests/TinyFlowCoreTests/Fixtures/dictation.wav");
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../Tests/TalkeoCoreTests/Fixtures/dictation.wav");
         let text = words.polish(&transcribe_file(models(), file, &words).unwrap());
         for phrase in ["Open the pull request for the Next.js app", "TypeScript build", "ask Claude to review the API route."] {
             assert!(text.contains(phrase), "missing \"{phrase}\" in: {text}");

@@ -1,7 +1,7 @@
 import AppKit
 import AVFoundation
 import SwiftUI
-import TinyFlowCore
+import TalkeoCore
 
 /// Past dictations as the window shows them. Files are read and written on a background queue.
 @MainActor
@@ -16,14 +16,14 @@ final class History: NSObject, ObservableObject {
     @Published private(set) var progress = 0.0
     @Published private(set) var problem: String?
 
-    nonisolated static let folder = URL.applicationSupportDirectory.appendingPathComponent("TinyFlow/History")
+    nonisolated static let folder = URL.applicationSupportDirectory.appendingPathComponent("Talkeo/History")
     private let undoTime: TimeInterval
 
     /// While the microphone is on, nothing is played, because it would be heard.
     var isListening = false { didSet { if isListening { stop() } } }
 
     private let store: HistoryStore
-    private let queue = DispatchQueue(label: "tinyflow.history", qos: .utility)
+    private let queue = DispatchQueue(label: "talkeo.history", qos: .utility)
     private var player: AVAudioPlayer?
     private var timer: Timer?
     private var cleanedOn: Date?
@@ -192,7 +192,7 @@ final class History: NSObject, ObservableObject {
 
     private func report(_ error: Error) {
         problem = error.localizedDescription
-        NSLog("TinyFlow history: \(error)")
+        NSLog("Talkeo history: \(error)")
     }
 
     private func after(_ seconds: TimeInterval, replacing old: DispatchWorkItem?,

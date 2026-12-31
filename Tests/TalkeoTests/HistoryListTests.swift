@@ -1,11 +1,11 @@
 import XCTest
-@testable import TinyFlow
-@testable import TinyFlowCore
+@testable import Talkeo
+@testable import TalkeoCore
 
 /// The list in the window, and whether the files follow it.
 @MainActor
 final class HistoryListTests: XCTestCase {
-    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tinyflow-list-\(UUID())")
+    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("talkeo-list-\(UUID())")
 
     override func tearDown() async throws { try? FileManager.default.removeItem(at: folder) }
 
@@ -128,7 +128,7 @@ final class HistoryListTests: XCTestCase {
     }
 
     func testOnlyWhatTheUserTurnedOnIsKept() async throws {
-        let name = "tinyflow.tests.\(UUID())"
+        let name = "talkeo.tests.\(UUID())"
         let settings = Settings(defaults: try XCTUnwrap(UserDefaults(suiteName: name)))
         defer { UserDefaults().removePersistentDomain(forName: name) }
         let history = try await open()

@@ -22,7 +22,7 @@ pub fn folder() -> Result<PathBuf> {
     } else {
         variable("XDG_CONFIG_HOME").or_else(|| Some(variable("HOME")?.join(".config")))
     };
-    let folder = base.ok_or("no home folder found for the settings")?.join("tinyflow");
+    let folder = base.ok_or("no home folder found for the settings")?.join("talkeo");
     fs::create_dir_all(&folder)?;
     Ok(folder)
 }
@@ -46,7 +46,7 @@ pub fn word_list() -> Result<WordList> {
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub fn word_list_or_empty() -> WordList {
     word_list().unwrap_or_else(|error| {
-        eprintln!("tinyflow: {error}. Carrying on without the dictionary");
+        eprintln!("talkeo: {error}. Carrying on without the dictionary");
         WordList::parse("")
     })
 }

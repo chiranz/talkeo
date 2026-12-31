@@ -1,7 +1,7 @@
 import AppKit
 import AVFoundation
 import XCTest
-@testable import TinyFlowCore
+@testable import TalkeoCore
 
 final class TextTests: XCTestCase {
     func testDictionary() {
@@ -45,7 +45,7 @@ final class TextTests: XCTestCase {
     }
 
     @MainActor func testClipboardComesBack() {
-        let board = NSPasteboard(name: .init("tinyflow.tests.\(UUID())"))
+        let board = NSPasteboard(name: .init("talkeo.tests.\(UUID())"))
         defer { board.releaseGlobally() }
         let html = NSPasteboardItem()
         html.setString("mine", forType: .string)
@@ -67,7 +67,7 @@ final class TextTests: XCTestCase {
         final class Silent: NSObject, NSPasteboardItemDataProvider {
             func pasteboard(_ board: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {}
         }
-        let board = NSPasteboard(name: .init("tinyflow.tests.\(UUID())"))
+        let board = NSPasteboard(name: .init("talkeo.tests.\(UUID())"))
         defer { board.releaseGlobally() }
         let item = NSPasteboardItem(), provider = Silent()
         item.setDataProvider(provider, forTypes: [.string])
@@ -120,7 +120,7 @@ final class TextTests: XCTestCase {
         SQLite Cassandra Kubernetes Prometheus Erlang JavaScript Zustand Logstash Docker Nginx
         Kalimpong Laravel Symfony Supabase Prisma Anthropic Databricks Sinatra Redis
         """.split(whereSeparator: \.isWhitespace).map(String.init)
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("tinyflow-\(UUID()).wav")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("talkeo-\(UUID()).wav")
         defer { try? FileManager.default.removeItem(at: file) }
         let say = try Process.run(URL(fileURLWithPath: "/usr/bin/say"), arguments: [
             "-v", "Daniel", "-o", file.path, "--data-format=LEI16@16000", "The train to Siliguri leaves at nine."])

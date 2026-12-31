@@ -1,5 +1,5 @@
 import SwiftUI
-import TinyFlowCore
+import TalkeoCore
 
 struct HistoryView: View {
     @ObservedObject var history: History
@@ -201,7 +201,7 @@ struct HistoryView: View {
                 Text("Hold \(settings.hotkey.title) and talk.").foregroundStyle(.secondary)
             } else {
                 Text("Find what you said earlier").font(.system(size: 15, weight: .medium))
-                Text("TinyFlow can keep your dictations for \(HistoryStore.days) days.\nThey stay on this Mac.")
+                Text("Talkeo can keep your dictations for \(HistoryStore.days) days.\nThey stay on this Mac.")
                     .foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Button("Keep history") { settings.keepsHistory = true }
                     .buttonStyle(.borderedProminent).controlSize(.large).padding(.top, 6)

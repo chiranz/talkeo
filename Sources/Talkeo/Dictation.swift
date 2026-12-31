@@ -1,5 +1,5 @@
 import AppKit
-import TinyFlowCore
+import TalkeoCore
 
 /// Runs a dictation from key press to inserted text, and tells the bar what to show.
 @MainActor
@@ -174,7 +174,7 @@ final class Dictation: ObservableObject {
 
 /// Holds the model. Everything here happens on its queue, so loading never blocks the keyboard.
 final class SpeechWorker {
-    let queue = DispatchQueue(label: "tinyflow.speech", qos: .userInteractive)
+    let queue = DispatchQueue(label: "talkeo.speech", qos: .userInteractive)
     private var loaded: Result<SpeechEngine, Error>?
 
     init() {

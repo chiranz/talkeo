@@ -2,10 +2,10 @@
 # For test machines: it needs a virtual sound card that feeds the speakers into the microphone.
 $ErrorActionPreference = 'Stop'
 Set-Location "$PSScriptRoot/../.."
-$out = Join-Path ([IO.Path]::GetTempPath()) "tinyflow-test-$([guid]::NewGuid())"
+$out = Join-Path ([IO.Path]::GetTempPath()) "talkeo-test-$([guid]::NewGuid())"
 New-Item -ItemType Directory $out | Out-Null
 $typed = "$out\typed.txt"; $log = "$out\log.txt"; $errors = "$out\errors.txt"
-$recording = "$PWD\Tests\TinyFlowCoreTests\Fixtures\dictation.wav"
+$recording = "$PWD\Tests\TalkeoCoreTests\Fixtures\dictation.wav"
 
 Add-Type -Namespace Test -Name Keys -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
@@ -26,11 +26,11 @@ function Get-ListeningCount { [regex]::Matches((Read-Log), 'listening').Count }
 $window = Start-Process powershell -PassThru -ArgumentList '-STA', '-ExecutionPolicy', 'Bypass', '-File', "$PSScriptRoot\window.ps1", $typed
 $app = $null
 # The program behind the Start menu entry.
-$shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Programs'))\TinyFlow.lnk")
+$shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Programs'))\Talkeo.lnk")
 try {
     Wait-For 'the text box' 30 { Test-Path $typed }
     $app = Start-Process $shortcut.TargetPath $shortcut.Arguments -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errors
-    Wait-For 'TinyFlow to start' 30 { (Read-Log) -match 'is running' }
+    Wait-For 'Talkeo to start' 30 { (Read-Log) -match 'is running' }
     Start-Sleep 1
     $second = Start-Process $shortcut.TargetPath -PassThru -Wait -WindowStyle Hidden -RedirectStandardError "$out\second.txt"
     if ($second.ExitCode -ne 1 -or (Get-Content "$out\second.txt" -Raw) -notmatch 'already running') { throw 'a second copy started' }

@@ -1,4 +1,4 @@
-//! TinyFlow for Windows and Linux: hold a key, talk, let go, and the text is pasted where the cursor is.
+//! Talkeo for Windows and Linux: hold a key, talk, let go, and the text is pasted where the cursor is.
 
 #[cfg(not(target_os = "macos"))]
 mod app;
@@ -17,9 +17,9 @@ mod words;
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 const HELP: &str = "\
-tinyflow                      start voice typing
-tinyflow --key NAME           start, and remember this key: right-ctrl, f8, f9 or scroll-lock
-tinyflow transcribe FILE.wav  print what is said in a recording";
+talkeo                      start voice typing
+talkeo --key NAME           start, and remember this key: right-ctrl, f8, f9 or scroll-lock
+talkeo transcribe FILE.wav  print what is said in a recording";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -35,7 +35,7 @@ fn main() {
         }
     };
     if let Err(error) = result {
-        eprintln!("tinyflow: {error}");
+        eprintln!("talkeo: {error}");
         if args == ["--window"] {
             // Otherwise the window closes before the error can be read.
             println!("Press Enter to close.");
@@ -52,7 +52,7 @@ fn run() -> Result<()> {
 
 #[cfg(target_os = "macos")]
 fn run() -> Result<()> {
-    Err("on the Mac, use the app: build/TinyFlow.app".into())
+    Err("on the Mac, use the app: build/Talkeo.app".into())
 }
 
 fn transcribe(file: &str) -> Result<()> {

@@ -1,6 +1,6 @@
 #!/bin/bash
-# Sets up TinyFlow on macOS or Linux: installs what is missing (after asking), downloads the speech model, builds,
-# and adds TinyFlow to your apps.
+# Sets up Talkeo on macOS or Linux: installs what is missing (after asking), downloads the speech model, builds,
+# and adds Talkeo to your apps.
 #   ./setup.sh          ask before installing anything
 #   ./setup.sh --yes    install without asking
 set -euo pipefail
@@ -32,7 +32,7 @@ ensure_rust() {
     rustup update stable
     rustup default stable
   else
-    confirm "Rust is needed to build TinyFlow. This runs the official installer from https://rustup.rs"
+    confirm "Rust is needed to build Talkeo. This runs the official installer from https://rustup.rs"
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
     . "$HOME/.cargo/env"
   fi
@@ -47,27 +47,27 @@ setup_mac() {
   scripts/build.sh
   local folder=/Applications
   [ -w "$folder" ] || folder=~/Applications # not an administrator
-  local app=$folder/TinyFlow.app
-  if [ -e "$app" ] && [ "$(defaults read "$app/Contents/Info.plist" CFBundleIdentifier 2>/dev/null)" != local.tinyflow ]; then
+  local app=$folder/Talkeo.app
+  if [ -e "$app" ] && [ "$(defaults read "$app/Contents/Info.plist" CFBundleIdentifier 2>/dev/null)" != local.talkeo ]; then
     stop "$app is a different app. Move it away, then run setup again"
   fi
   mkdir -p "$folder"
   # The old one goes last, so that there is always one that works.
   local old
-  old=$(mktemp -d "$folder/.tinyflow-old.XXXXXX")
+  old=$(mktemp -d "$folder/.talkeo-old.XXXXXX")
   if [ -e "$app" ]; then mv "$app" "$old/"; fi
   # Moved, not copied, so that Spotlight finds only one.
-  if ! mv build/TinyFlow.app "$app"; then
-    if [ -e "$old/TinyFlow.app" ]; then rm -rf "$app"; mv "$old/TinyFlow.app" "$app"; fi
+  if ! mv build/Talkeo.app "$app"; then
+    if [ -e "$old/Talkeo.app" ]; then rm -rf "$app"; mv "$old/Talkeo.app" "$app"; fi
     rm -rf "$old"
-    stop "could not put TinyFlow in $folder"
+    stop "could not put Talkeo in $folder"
   fi
   rm -rf "$old"
   # macOS would notice by itself, but later, and could show an old icon until then.
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app" || true
   echo
-  if pgrep -xq TinyFlow; then echo "TinyFlow is still running the old version: quit it from its menu bar icon first."; fi
-  echo "Ready. TinyFlow is in $folder. Open it from Spotlight, or with:  open '$app'"
+  if pgrep -xq Talkeo; then echo "Talkeo is still running the old version: quit it from its menu bar icon first."; fi
+  echo "Ready. Talkeo is in $folder. Open it from Spotlight, or with:  open '$app'"
 }
 
 install_linux_packages() {
@@ -97,9 +97,9 @@ install_linux_packages() {
   as_root "${install[@]}" "${packages[@]}"
 }
 
-# Wayland hides keys from other apps, so TinyFlow reads the keyboard, and presses "paste", through the kernel.
+# Wayland hides keys from other apps, so Talkeo reads the keyboard, and presses "paste", through the kernel.
 allow_wayland_keys() {
-  local rule=/etc/udev/rules.d/70-tinyflow.rules user
+  local rule=/etc/udev/rules.d/70-talkeo.rules user
   user=$(id -un)
   if [ -e "$rule" ] && id -nG "$user" | grep -qw input; then
     # Without a name, id tells what this session may do, which changes only at the next login.
@@ -107,14 +107,14 @@ allow_wayland_keys() {
     return
   fi
   confirm "
-You are using Wayland, where TinyFlow needs permission to read the keyboard and to press the paste keys.
+You are using Wayland, where Talkeo needs permission to read the keyboard and to press the paste keys.
 This runs as root:
   - adds $user to the group \"input\"
   - lets that group create a virtual keyboard ($rule)
 Be aware: every program you run could then read what you type, as is always the case on X11.
-To undo it later: sudo gpasswd -d $user input; sudo rm $rule /etc/modules-load.d/tinyflow.conf"
+To undo it later: sudo gpasswd -d $user input; sudo rm $rule /etc/modules-load.d/talkeo.conf"
   as_root usermod -aG input "$user"
-  echo uinput | as_root tee /etc/modules-load.d/tinyflow.conf >/dev/null
+  echo uinput | as_root tee /etc/modules-load.d/talkeo.conf >/dev/null
   echo 'KERNEL=="uinput", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"' | as_root tee "$rule" >/dev/null
   as_root modprobe uinput || true
   as_root udevadm control --reload || true
@@ -131,20 +131,20 @@ setup_linux() {
   # The folder is named, because the user's cargo settings can point elsewhere.
   run_cargo build --release --locked --manifest-path desktop/Cargo.toml --target-dir desktop/target
   local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  local app=$data/tinyflow
+  local app=$data/talkeo
   mkdir -p "$app/models" "$data/applications" ~/.local/bin
-  # Replaced rather than overwritten, which fails while TinyFlow is running.
-  rm -f "$app/tinyflow"
-  cp desktop/target/release/tinyflow "$app/"
+  # Replaced rather than overwritten, which fails while Talkeo is running.
+  rm -f "$app/talkeo"
+  cp desktop/target/release/talkeo "$app/"
   cp Vendor/Models/* "$app/models/"
   cp Vendor/TinyASR-LICENSE "$app/"
-  ln -sf "$app/tinyflow" ~/.local/bin/tinyflow
-  cat > "$data/applications/tinyflow.desktop" <<EOF
+  ln -sf "$app/talkeo" ~/.local/bin/talkeo
+  cat > "$data/applications/talkeo.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=TinyFlow
+Name=Talkeo
 Comment=Voice typing: hold a key, talk, let go
-Exec="$app/tinyflow" --window
+Exec="$app/talkeo" --window
 Icon=audio-input-microphone
 Terminal=true
 Categories=Utility;
@@ -152,8 +152,8 @@ EOF
   if $WAYLAND; then allow_wayland_keys; fi
   echo
   if $RELOGIN; then echo "Log out and in again first, so that the new permission counts."; fi
-  if pgrep -x tinyflow >/dev/null; then echo "TinyFlow is still running the old version: close it first."; fi
-  echo "Ready. Open TinyFlow from your apps, or with:  ~/.local/bin/tinyflow"
+  if pgrep -x talkeo >/dev/null; then echo "Talkeo is still running the old version: close it first."; fi
+  echo "Ready. Open Talkeo from your apps, or with:  ~/.local/bin/talkeo"
 }
 
 case "$(uname -s)" in

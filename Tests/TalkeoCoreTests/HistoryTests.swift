@@ -1,9 +1,9 @@
 import AVFoundation
 import XCTest
-@testable import TinyFlowCore
+@testable import TalkeoCore
 
 final class HistoryTests: XCTestCase {
-    private let root = FileManager.default.temporaryDirectory.appendingPathComponent("tinyflow-history-\(UUID())")
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent("talkeo-history-\(UUID())")
     private lazy var store = HistoryStore(root: root)
 
     override func tearDown() { try? FileManager.default.removeItem(at: root) }

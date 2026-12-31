@@ -1,6 +1,6 @@
 import AppKit
 import Carbon
-import TinyFlowCore
+import TalkeoCore
 
 /// Puts text where the cursor is. Pasting is the one method that works in terminals, browsers and native apps alike.
 @MainActor

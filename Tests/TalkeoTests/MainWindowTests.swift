@@ -1,12 +1,12 @@
 import AppKit
 import XCTest
-@testable import TinyFlow
-@testable import TinyFlowCore
+@testable import Talkeo
+@testable import TalkeoCore
 
 @MainActor
 final class MainWindowTests: XCTestCase {
     func testWindowButtonsWorkAndTheWindowSurvivesClosing() throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tinyflow-window-\(UUID())")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("talkeo-window-\(UUID())")
         defer { try? FileManager.default.removeItem(at: folder) }
         _ = try HistoryStore(root: folder).add("silence", samples: [Int16](repeating: 0, count: 160_000), levels: [0])
         let entry = try XCTUnwrap(HistoryStore(root: folder).load().first)

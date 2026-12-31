@@ -18,7 +18,7 @@ use crate::app::Message;
 use crate::hotkey::Key;
 use crate::keyboard::Paster;
 
-const OUR_KEYBOARD: &str = "TinyFlow virtual keyboard";
+const OUR_KEYBOARD: &str = "Talkeo virtual keyboard";
 const NO_ACCESS: &str = "Wayland needs extra permission. Run ./setup.sh, then log out and in again";
 
 pub fn is_running() -> bool {

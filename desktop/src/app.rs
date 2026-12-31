@@ -94,7 +94,7 @@ fn claim_only_copy() -> Result<std::fs::File> {
     const SHARING_VIOLATION: i32 = 32;
     let path = config::folder()?.join("running.lock");
     match std::fs::OpenOptions::new().write(true).create(true).truncate(true).share_mode(0).open(path) {
-        Err(error) if error.raw_os_error() == Some(SHARING_VIOLATION) => Err("TinyFlow is already running".into()),
+        Err(error) if error.raw_os_error() == Some(SHARING_VIOLATION) => Err("Talkeo is already running".into()),
         result => Ok(result?),
     }
 }
@@ -105,9 +105,9 @@ fn claim_only_copy() -> Result<std::os::unix::net::UnixListener> {
     use std::os::linux::net::SocketAddrExt;
     use std::os::unix::{fs::MetadataExt, net};
     let user = std::fs::metadata(config::folder()?)?.uid();
-    let name = net::SocketAddr::from_abstract_name(format!("tinyflow-{user}"))?;
+    let name = net::SocketAddr::from_abstract_name(format!("talkeo-{user}"))?;
     match net::UnixListener::bind_addr(&name) {
-        Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => Err("TinyFlow is already running".into()),
+        Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => Err("Talkeo is already running".into()),
         result => Ok(result?),
     }
 }
@@ -143,7 +143,7 @@ pub fn run() -> Result<()> {
     let models = speech::load_models()?;
     let (sender, messages) = mpsc::channel();
     let paster = connect(&key, &sender)?;
-    println!("TinyFlow is running. Hold {key} and talk; let go to insert the text.");
+    println!("Talkeo is running. Hold {key} and talk; let go to insert the text.");
     println!("Double-tap it for hands-free, Esc to cancel, Ctrl+C here to quit.");
     println!("Dictionary: {}", config::dictionary_path()?.display());
     App {
@@ -212,7 +212,7 @@ impl App {
                     }
                 }
                 Some(Message::SpeechFailed(id, error)) => {
-                    eprintln!("tinyflow: {error}");
+                    eprintln!("talkeo: {error}");
                     if self.recording.as_ref().is_some_and(|r| r.id == id) {
                         self.recording = None;
                         self.machine.reset();
@@ -277,7 +277,7 @@ impl App {
             Err(error) => {
                 self.recording = None;
                 self.machine.reset();
-                eprintln!("tinyflow: {error}");
+                eprintln!("talkeo: {error}");
             }
         }
     }
@@ -300,7 +300,7 @@ impl App {
     fn on_microphone_lost(&mut self, reason: &str) {
         // Some keep failing over and over, so say it once and close it.
         if self.recording.as_mut().and_then(|r| r.microphone.take()).is_some() {
-            eprintln!("tinyflow: the microphone stopped: {reason}");
+            eprintln!("talkeo: the microphone stopped: {reason}");
         }
         if !self.machine.is_holding() {
             self.machine.reset();
@@ -359,7 +359,7 @@ impl App {
         match result {
             Ok(()) => println!("> {text}"),
             // Shown so that the words are not lost.
-            Err(error) => eprintln!("tinyflow: could not paste ({error}). The text was: {text}"),
+            Err(error) => eprintln!("talkeo: could not paste ({error}). The text was: {text}"),
         }
     }
 }

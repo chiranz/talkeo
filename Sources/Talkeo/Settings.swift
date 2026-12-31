@@ -1,7 +1,7 @@
 import AppKit
 import AVFoundation
 import ServiceManagement
-import TinyFlowCore
+import TalkeoCore
 
 @MainActor
 final class Settings: ObservableObject {
@@ -46,10 +46,10 @@ final class Settings: ObservableObject {
                 if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             } catch {
                 loginProblem = error.localizedDescription
-                NSLog("TinyFlow: could not change the login item: \(error.localizedDescription)")
+                NSLog("Talkeo: could not change the login item: \(error.localizedDescription)")
             }
             if newValue, SMAppService.mainApp.status == .requiresApproval {
-                loginProblem = "Switch TinyFlow on in System Settings > General > Login Items."
+                loginProblem = "Switch Talkeo on in System Settings > General > Login Items."
                 SMAppService.openSystemSettingsLoginItems()
             }
         }

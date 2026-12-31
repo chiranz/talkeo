@@ -1,5 +1,5 @@
 import SwiftUI
-import TinyFlowCore
+import TalkeoCore
 
 /// A dictation being corrected, and what can be learned from it. Kept outside the view, which forgets everything when
 /// the other tab is shown.

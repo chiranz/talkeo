@@ -1,5 +1,5 @@
 import SwiftUI
-import TinyFlowCore
+import TalkeoCore
 
 /// Which part of the window is showing.
 @MainActor
@@ -19,7 +19,7 @@ final class MainWindow {
     init(settings: Settings, permissions: Permissions, history: History) {
         window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: true)
-        window.title = "TinyFlow"
+        window.title = "Talkeo"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
@@ -66,7 +66,7 @@ struct MainView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("TinyFlow").font(.system(size: 30, weight: .semibold)).foregroundStyle(Neon.line).fixedSize()
+                Text("Talkeo").font(.system(size: 30, weight: .semibold)).foregroundStyle(Neon.line).fixedSize()
                 Text("Hold \(settings.hotkey.title), talk, let go. Your words land where the cursor is.")
                     .foregroundStyle(.secondary)
                 tabs.padding(.top, 14)
@@ -167,7 +167,7 @@ struct MainView: View {
             permission("Accessibility", "To notice the key and paste anywhere.", permissions.accessibility,
                        action: permissions.askForAccessibility)
             if !permissions.accessibility {
-                note("On macOS 27.3 and later, click “Override System Protections”: with “Choose Apps” the key does nothing. If it still does nothing afterwards, quit and reopen TinyFlow.")
+                note("On macOS 27.3 and later, click “Override System Protections”: with “Choose Apps” the key does nothing. If it still does nothing afterwards, quit and reopen Talkeo.")
                     .padding(.top, 2)
             }
         }

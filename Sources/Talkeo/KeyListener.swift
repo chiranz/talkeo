@@ -1,6 +1,6 @@
 import AppKit
 @preconcurrency import CoreFoundation
-import TinyFlowCore
+import TalkeoCore
 
 /// Watches the dictation key everywhere, and hides it from macOS so Fn does not open the emoji picker.
 ///
@@ -55,7 +55,7 @@ final class KeyListener: @unchecked Sendable {
             CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
             CFRunLoopRun() // Returns once the tap is invalidated.
         }
-        thread.name = "tinyflow.keys"
+        thread.name = "talkeo.keys"
         thread.qualityOfService = .userInteractive
         thread.start()
     }

@@ -1,5 +1,5 @@
-# Sets up TinyFlow on Windows: installs what is missing (after asking), downloads the speech model, builds,
-# and adds TinyFlow to the Start menu.
+# Sets up Talkeo on Windows: installs what is missing (after asking), downloads the speech model, builds,
+# and adds Talkeo to the Start menu.
 #   powershell -ExecutionPolicy Bypass -File setup.ps1         ask before installing anything
 #   powershell -ExecutionPolicy Bypass -File setup.ps1 -Yes    install without asking
 param([switch]$Yes)
@@ -70,7 +70,7 @@ function Get-TinyAsr {
     if ((Test-Path $marker) -and (Get-Content $marker -Raw).Trim() -eq $commit -and
         (Test-Path Vendor/Models/en-ru-uk.tzf) -and (Test-Path Vendor/Models/silero_vad.onnx)) { return }
     Write-Host 'Downloading the speech engine and model (about 35 MB)...'
-    $work = Join-Path ([IO.Path]::GetTempPath()) "tinyflow-$([guid]::NewGuid())"
+    $work = Join-Path ([IO.Path]::GetTempPath()) "talkeo-$([guid]::NewGuid())"
     Invoke-Checked git init -q $work
     Invoke-Checked git -C $work remote add origin https://github.com/dkaraush/tinyasr.git
     Invoke-Checked git -C $work config remote.origin.promisor true
@@ -104,7 +104,7 @@ if (-not (Test-Rust)) {
         Invoke-Checked rustup update stable
         Invoke-Checked rustup default stable
     } else {
-        Install-Package 'Rustlang.Rustup' 'Rust is needed to build TinyFlow.'
+        Install-Package 'Rustlang.Rustup' 'Rust is needed to build Talkeo.'
     }
     if (-not (Test-Rust)) { Stop-Setup 'Rust was installed but is not found yet. Open a new PowerShell window and run setup again' }
 }
@@ -112,18 +112,18 @@ if (-not (Test-Rust)) {
 Get-TinyAsr
 # The folder is named, because the user's cargo settings can point elsewhere.
 Invoke-Checked cargo build --release --locked --manifest-path desktop/Cargo.toml --target-dir desktop/target
-if (Get-Process tinyflow -ErrorAction SilentlyContinue) { Stop-Setup 'TinyFlow is running. Close it, then run setup again' }
-$app = "$env:LOCALAPPDATA\Programs\TinyFlow"
+if (Get-Process talkeo -ErrorAction SilentlyContinue) { Stop-Setup 'Talkeo is running. Close it, then run setup again' }
+$app = "$env:LOCALAPPDATA\Programs\Talkeo"
 New-Item -ItemType Directory -Force "$app\models" | Out-Null
-Copy-Item desktop/target/release/tinyflow.exe $app
+Copy-Item desktop/target/release/talkeo.exe $app
 Copy-Item Vendor/Models/* "$app\models"
 Copy-Item Vendor/TinyASR-LICENSE $app
-$shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Programs'))\TinyFlow.lnk")
-$shortcut.TargetPath = "$app\tinyflow.exe"
+$shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Programs'))\Talkeo.lnk")
+$shortcut.TargetPath = "$app\talkeo.exe"
 $shortcut.Arguments = '--window'
 $shortcut.WorkingDirectory = $app
 $shortcut.Description = 'Voice typing: hold a key, talk, let go'
 $shortcut.Save()
 
 Write-Host ''
-Write-Host 'Ready. Open TinyFlow from the Start menu.'
+Write-Host 'Ready. Open Talkeo from the Start menu.'

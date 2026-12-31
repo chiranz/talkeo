@@ -1,4 +1,4 @@
-// Draws the app icon into Resources/TinyFlow.icns. Only needed after changing the drawing:  swift scripts/make-icon.swift
+// Draws the app icon into Resources/Talkeo.icns. Only needed after changing the drawing:  swift scripts/make-icon.swift
 import AppKit
 
 func color(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat, _ alpha: CGFloat = 1) -> CGColor {
@@ -39,13 +39,13 @@ func icon(_ pixels: Int) -> Data {
     return NSBitmapImageRep(cgImage: context.makeImage()!).representation(using: .png, properties: [:])!
 }
 
-let set = FileManager.default.temporaryDirectory.appendingPathComponent("TinyFlow-\(UUID()).iconset")
+let set = FileManager.default.temporaryDirectory.appendingPathComponent("Talkeo-\(UUID()).iconset")
 try FileManager.default.createDirectory(at: set, withIntermediateDirectories: true)
 defer { try? FileManager.default.removeItem(at: set) }
 for size in [16, 32, 128, 256, 512] {
     try icon(size).write(to: set.appendingPathComponent("icon_\(size)x\(size).png"))
     try icon(size * 2).write(to: set.appendingPathComponent("icon_\(size)x\(size)@2x.png"))
 }
-let pack = try Process.run(URL(fileURLWithPath: "/usr/bin/iconutil"), arguments: ["-c", "icns", set.path, "-o", "Resources/TinyFlow.icns"])
+let pack = try Process.run(URL(fileURLWithPath: "/usr/bin/iconutil"), arguments: ["-c", "icns", set.path, "-o", "Resources/Talkeo.icns"])
 pack.waitUntilExit()
 exit(pack.terminationStatus)

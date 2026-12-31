@@ -2,13 +2,13 @@
 import PackageDescription
 
 let package = Package(
-    name: "TinyFlow",
+    name: "Talkeo",
     platforms: [.macOS(.v14)],
     targets: [
         .binaryTarget(name: "CTinyASR", path: "Vendor/CTinyASR.xcframework"),
-        .target(name: "TinyFlowCore", dependencies: ["CTinyASR"]),
-        .executableTarget(name: "TinyFlow", dependencies: ["TinyFlowCore"]),
-        .testTarget(name: "TinyFlowCoreTests", dependencies: ["TinyFlowCore"], resources: [.copy("Fixtures")]),
-        .testTarget(name: "TinyFlowTests", dependencies: ["TinyFlow"]),
+        .target(name: "TalkeoCore", dependencies: ["CTinyASR"]),
+        .executableTarget(name: "Talkeo", dependencies: ["TalkeoCore"]),
+        .testTarget(name: "TalkeoCoreTests", dependencies: ["TalkeoCore"], resources: [.copy("Fixtures")]),
+        .testTarget(name: "TalkeoTests", dependencies: ["Talkeo"]),
     ]
 )

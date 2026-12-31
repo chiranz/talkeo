@@ -1189,6 +1189,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "talkeo"
+version = "0.1.0"
+dependencies = [
+ "arboard",
+ "cpal",
+ "enigo",
+ "evdev",
+ "hound",
+ "rdev",
+ "regex",
+ "tinyasr",
+]
+
+[[package]]
 name = "tap"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1252,20 +1266,6 @@ dependencies = [
 [[package]]
 name = "tinyasr"
 version = "0.1.0"
-
-[[package]]
-name = "tinyflow"
-version = "0.1.0"
-dependencies = [
- "arboard",
- "cpal",
- "enigo",
- "evdev",
- "hound",
- "rdev",
- "regex",
- "tinyasr",
-]
 
 [[package]]
 name = "tokio"

@@ -1,9 +1,9 @@
 import AVFoundation
-import TinyFlowCore
+import TalkeoCore
 
 /// Captures the default input as 16 kHz mono. One instance per dictation, used only on `queue`.
 final class Microphone {
-    static let queue = DispatchQueue(label: "tinyflow.audio", qos: .userInteractive)
+    static let queue = DispatchQueue(label: "talkeo.audio", qos: .userInteractive)
 
     private var engine = AVAudioEngine()
     private var observer: NSObjectProtocol?

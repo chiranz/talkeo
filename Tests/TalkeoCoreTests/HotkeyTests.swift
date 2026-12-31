@@ -1,6 +1,6 @@
 import CoreGraphics
 import XCTest
-@testable import TinyFlowCore
+@testable import TalkeoCore
 
 final class HotkeyTests: XCTestCase {
     typealias Decision = HotkeyMachine.Decision

@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 out=$(mktemp -d)
-recording=Tests/TinyFlowCoreTests/Fixtures/dictation.wav
+recording=Tests/TalkeoCoreTests/Fixtures/dictation.wav
 right_ctrl=105 # by number, because by name xdotool presses an extra key
 unset WAYLAND_DISPLAY
 
@@ -34,13 +34,13 @@ touch "$out/typed"
 xterm -e bash -c "stty -icanon -echo; exec cat > '$out/typed'" &
 window=$(xdotool search --sync --onlyvisible --class xterm | head -1)
 xdotool windowfocus --sync "$window"
-entry=${XDG_DATA_HOME:-$HOME/.local/share}/applications/tinyflow.desktop
+entry=${XDG_DATA_HOME:-$HOME/.local/share}/applications/talkeo.desktop
 desktop-file-validate "$entry"
 # The command behind the icon in the app menu.
 eval "$(sed -n 's/^Exec=//p' "$entry")" >"$out/log" 2>&1 &
-wait_for "TinyFlow to start" 30 count_is log "is running" 1
+wait_for "Talkeo to start" 30 count_is log "is running" 1
 sleep 1
-if second=$(~/.local/bin/tinyflow 2>&1) || [[ "$second" != *"already running"* ]]; then echo "a second copy started: $second"; exit 1; fi
+if second=$(~/.local/bin/talkeo 2>&1) || [[ "$second" != *"already running"* ]]; then echo "a second copy started: $second"; exit 1; fi
 printf 'old clipboard' | xclip -selection clipboard
 
 for round in 1 2; do
