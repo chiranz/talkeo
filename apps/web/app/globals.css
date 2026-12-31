@@ -268,6 +268,27 @@ figcaption { display: flex; align-items: center; justify-content: space-between;
 code { font: inherit; }
 pre { padding: .5rem 1.5rem 1.5rem; font: 400 clamp(.875rem, .8rem + .3vw, 1.0625rem)/1.75 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* The permission steps */
+.steps-link { min-height: 44px; margin-block: -.6rem; padding: 0; border: 0; background: none; color: var(--paper); font: inherit; text-decoration: underline 1px var(--violet); text-underline-offset: .22em; cursor: pointer; anchor-name: --steps; }
+.steps-link:hover { text-decoration-color: currentColor; }
+.steps {
+  width: min(25rem, 100vw - 2rem); padding: 1.375rem 1.5rem 1.5rem; border: 1.5px solid transparent; border-radius: 18px; color: var(--soft); font-size: 1rem; line-height: 1.45;
+  background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--voice) border-box; box-shadow: 0 24px 70px rgb(0 0 0 / .7);
+  opacity: 0; translate: 0 8px; transition: opacity .2s, translate .3s var(--ease), display .3s allow-discrete, overlay .3s allow-discrete;
+}
+.steps:popover-open { display: grid; gap: .75rem; opacity: 1; translate: 0; }
+@starting-style { .steps:popover-open { opacity: 0; translate: 0 8px; } }
+@supports (position-area: top) {
+  .steps { inset: auto; margin: .75rem 1rem; position-anchor: --steps; position-area: top; justify-self: anchor-center; position-try-fallbacks: bottom; }
+  @media (min-width: 48rem) { .steps { margin-inline: 0; position-area: top span-right; justify-self: start; position-try-fallbacks: bottom span-right; } }
+}
+.steps strong { color: var(--paper); font-weight: 600; }
+.steps strong:nth-of-type(2) { margin-top: .5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.steps b { color: var(--paper); font-weight: 500; }
+.steps [role="list"] { display: grid; gap: .625rem; counter-reset: step; }
+.steps [role="listitem"] { display: grid; grid-template-columns: 1.625rem 1fr; gap: .75rem; counter-increment: step; }
+.steps [role="listitem"]::before { content: counter(step); display: grid; place-items: center; width: 1.625rem; height: 1.625rem; border-radius: 50%; background: var(--key-top); color: var(--paper); font-size: .875rem; font-weight: 600; }
+
 .foot { display: grid; gap: .5rem; padding-block: var(--gap) 3rem; }
 .foot p { max-width: 62ch; }
 

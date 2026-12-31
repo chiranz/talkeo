@@ -15,8 +15,7 @@ const SYSTEMS = [
     needs: "Apple silicon (M1 or later) with macOS 14 or later. Not for Intel Macs.",
     where: "Paste into Terminal",
     code: `git clone ${REPO} ~/talkeo\ncd ~/talkeo\n./setup.sh\nopen -a Talkeo`,
-    then: "Then allow the microphone, and give Talkeo the permission it needs to notice the key and paste.",
-    link: { href: `${REPO}#mac`, label: "Permission steps for your macOS version" },
+    then: "Then allow the microphone, and let Talkeo see the key and paste.",
   },
   {
     id: "windows",
@@ -37,6 +36,25 @@ const SYSTEMS = [
     link: { href: `${REPO}/blob/main/docs/troubleshooting.md`, label: "If something is wrong" },
   },
 ];
+
+/** A small panel over its link. The browser opens and closes it, so it works without JavaScript. */
+function Steps() {
+  return (
+    <>
+      <button type="button" className="steps-link" popoverTarget="steps">Show me how</button>
+      <span className="steps" id="steps" popover="auto" role="dialog" aria-label="Let Talkeo see the key and paste">
+        <strong>macOS 27.3 or later</strong>
+        <span role="list">
+          <span role="listitem"><span>Open <b>System Settings</b> › <b>Privacy &amp; Security</b> › <b>System &amp; App Protection Override</b></span></span>
+          <span role="listitem"><span>Click <b>+</b> and add <b>Talkeo</b></span></span>
+          <span role="listitem"><span>Pick <b>Override System Protections</b> (or <b>Bypass</b>), not <s>Choose Apps</s></span></span>
+        </span>
+        <strong>Older macOS</strong>
+        <span>In Talkeo, click <b>Allow</b> next to Accessibility, then switch Talkeo on.</span>
+      </span>
+    </>
+  );
+}
 
 function Video() {
   if (existsSync(join(process.cwd(), "public/demo.mp4"))) {
@@ -155,7 +173,7 @@ export default function Page() {
                   <figcaption>{system.where} <Copy text={system.code} /></figcaption>
                   <pre><code>{system.code}</code></pre>
                 </figure>
-                <p className="soft">{system.then} <a href={system.link.href}>{system.link.label}</a></p>
+                <p className="soft">{system.then} {system.link ? <a href={system.link.href}>{system.link.label}</a> : <Steps />}</p>
               </div>
             ))}
           </div>
