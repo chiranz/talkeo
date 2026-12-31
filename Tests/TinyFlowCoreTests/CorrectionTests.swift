@@ -62,6 +62,8 @@ final class CorrectionTests: XCTestCase {
         let old = "# mine\nTypeScript\nPostGuzz => Postgre\n\n"
         let new = Correction(heard: "postguzz", wanted: "Postgres").adding(.replace, to: old)
         XCTAssertEqual(new, "# mine\nTypeScript\nPostgres\npostguzz => Postgres\n")
+        let windows = Correction(heard: "postguzz", wanted: "Postgres").adding(.replace, to: "kubectl\r\npostguzz => Postgre\r\nDarjeeling")
+        XCTAssertEqual(windows, "kubectl\nDarjeeling\nPostgres\npostguzz => Postgres\n", "Windows line ends lose nothing")
         XCTAssertEqual(WordList(parsing: new).polish("the postguzz table"), "the Postgres table")
         XCTAssertEqual(Correction(heard: "postguzz", wanted: "Postgres").adding(.replace, to: new), new, "learning twice changes nothing")
         XCTAssertEqual(Correction(heard: "vessel", wanted: "Vercel").adding(.listen, to: ""), "Vercel\n")

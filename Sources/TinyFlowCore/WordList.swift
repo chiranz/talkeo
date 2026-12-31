@@ -27,12 +27,24 @@ public struct WordList: Equatable {
         var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         // The engine ends an unfinished sentence with "...".
         for mark in ["...", "…"] where text.hasSuffix(mark) { text.removeLast(mark.count) }
-        for (heard, wanted) in replacements {
-            let words = heard.split(separator: " ").map { NSRegularExpression.escapedPattern(for: String($0)) }
-            let pattern = "(?<![\\p{L}\\p{N}])" + words.joined(separator: "\\s+") + "(?![\\p{L}\\p{N}])"
-            text = text.replacingOccurrences(of: pattern, with: NSRegularExpression.escapedTemplate(for: wanted),
-                                             options: [.regularExpression, .caseInsensitive])
+        return replace(in: text).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// In one pass, so that a rule never changes what another one wrote.
+    private func replace(in text: String) -> String {
+        let phrases = replacements.map { rule in
+            let words = rule.heard.split(whereSeparator: \.isWhitespace).map { NSRegularExpression.escapedPattern(for: String($0)) }
+            // An apostrophe can be straight or curly, depending on where the line was typed.
+            return "(" + words.joined(separator: "\\s+").replacingOccurrences(of: "['’]", with: "['’]", options: .regularExpression) + ")"
         }
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = "(?<![\\p{L}\\p{N}])(?:" + phrases.joined(separator: "|") + ")(?![\\p{L}\\p{N}])"
+        guard !phrases.isEmpty, let rules = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return text }
+        let result = NSMutableString(string: text)
+        // From the end, so that the places of the earlier ones stay right.
+        for match in rules.matches(in: text, range: NSRange(location: 0, length: result.length)).reversed() {
+            guard let rule = replacements.indices.first(where: { match.range(at: $0 + 1).location != NSNotFound }) else { continue }
+            result.replaceCharacters(in: match.range, with: replacements[rule].wanted)
+        }
+        return result as String
     }
 }

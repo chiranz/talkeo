@@ -27,7 +27,9 @@ impl WordList {
         let replacements = pairs
             .into_iter()
             .filter_map(|(heard, wanted)| {
-                let words: Vec<String> = heard.split_whitespace().map(regex::escape).collect();
+                // An apostrophe can be straight or curly, depending on where the line was typed.
+                let words: Vec<String> =
+                    heard.split_whitespace().map(|word| regex::escape(word).replace(['\'', '’'], "['’]")).collect();
                 let pattern = RegexBuilder::new(&words.join(r"\s+")).case_insensitive(true).build().ok()?;
                 Some((pattern, wanted.to_string()))
             })
@@ -40,26 +42,39 @@ impl WordList {
         let text = raw.trim();
         // The engine ends an unfinished sentence with "...".
         let text = text.strip_suffix("...").or(text.strip_suffix('…')).unwrap_or(text);
-        let text = self.replacements.iter().fold(text.to_string(), |text, (heard, wanted)| replace(&text, heard, wanted));
-        text.trim().to_string()
+        self.replace(text).trim().to_string()
+    }
+
+    /// In one pass, so that a rule never changes what another one wrote.
+    fn replace(&self, text: &str) -> String {
+        let mut result = String::new();
+        let mut copied = 0;
+        // The first of equals wins, which is the longest phrase.
+        while let Some((start, end, wanted)) = self
+            .replacements
+            .iter()
+            .filter_map(|(heard, wanted)| find_words(text, heard, copied).map(|(start, end)| (start, end, wanted)))
+            .min_by_key(|&(start, ..)| start)
+        {
+            result.push_str(&text[copied..start]);
+            result.push_str(wanted);
+            copied = end;
+        }
+        result + &text[copied..]
     }
 }
 
-/// Replaces whole words only.
-fn replace(text: &str, heard: &Regex, wanted: &str) -> String {
-    let mut result = String::new();
-    let mut copied = 0;
-    for found in heard.find_iter(text) {
+/// The first place at or after `from` where the pattern matches whole words.
+fn find_words(text: &str, pattern: &Regex, mut from: usize) -> Option<(usize, usize)> {
+    while let Some(found) = pattern.find_at(text, from) {
         let before = text[..found.start()].chars().next_back();
         let after = text[found.end()..].chars().next();
-        if [before, after].into_iter().flatten().any(char::is_alphanumeric) {
-            continue;
+        if ![before, after].into_iter().flatten().any(char::is_alphanumeric) {
+            return Some((found.start(), found.end()));
         }
-        result.push_str(&text[copied..found.start()]);
-        result.push_str(wanted);
-        copied = found.end();
+        from = found.start() + text[found.start()..].chars().next()?.len_utf8();
     }
-    result + &text[copied..]
+    None
 }
 
 #[cfg(test)]
@@ -72,6 +87,20 @@ mod tests {
         assert_eq!(list.hints, ["Darjeeling"]);
         assert_eq!(list.polish("Open the Next  JS app, check Postguzz."), "Open the Next.js app, check Postgres.");
         assert_eq!(list.polish("context jsx"), "context jsx", "only whole words are replaced");
+    }
+
+    #[test]
+    fn rules_do_not_change_each_others_text() {
+        let list = WordList::parse("next js => Next.js\njs => JavaScript\nc plus plus => C++\nc => C++\ngpt four => GPT-4\ngpt => GPT-4");
+        assert_eq!(list.polish("the next js app in js"), "the Next.js app in JavaScript");
+        assert_eq!(list.polish("c plus plus and gpt four"), "C++ and GPT-4");
+        assert_eq!(list.polish("gpt fourteen"), "GPT-4 fourteen", "the shorter rule still counts");
+    }
+
+    #[test]
+    fn apostrophes_can_be_straight_or_curly() {
+        assert_eq!(WordList::parse("cloud’s => Claude's").polish("cloud's idea"), "Claude's idea");
+        assert_eq!(WordList::parse("cloud's => Claude's").polish("cloud’s idea"), "Claude's idea");
     }
 
     #[test]

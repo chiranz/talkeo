@@ -11,6 +11,19 @@ final class TextTests: XCTestCase {
         XCTAssertEqual(list.polish("context jsx"), "context jsx", "only whole words are replaced")
     }
 
+    func testRulesDoNotChangeEachOthersText() {
+        let list = WordList(parsing: "next js => Next.js\njs => JavaScript\nc plus plus => C++\nc => C++\ngpt four => GPT-4\ngpt => GPT-4")
+        XCTAssertEqual(list.polish("the next js app in js"), "the Next.js app in JavaScript")
+        XCTAssertEqual(list.polish("c plus plus and gpt four"), "C++ and GPT-4")
+        XCTAssertEqual(list.polish("gpt fourteen"), "GPT-4 fourteen", "the shorter rule still counts")
+        XCTAssertEqual(list.polish("👩‍💻 नेपाली next js é js"), "👩‍💻 नेपाली Next.js é JavaScript")
+    }
+
+    func testApostrophesCanBeStraightOrCurly() {
+        XCTAssertEqual(WordList(parsing: "cloud’s => Claude's").polish("cloud's idea"), "Claude's idea")
+        XCTAssertEqual(WordList(parsing: "cloud's => Claude's").polish("cloud’s idea"), "Claude's idea")
+    }
+
     func testReplacementTextIsLiteral() {
         XCTAssertEqual(WordList(parsing: "price => $1\\2").polish("the price"), "the $1\\2")
     }

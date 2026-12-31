@@ -86,7 +86,8 @@ public struct Correction: Equatable, Sendable {
     /// The dictionary with the lesson added at the end, in place of an older rule for the same words.
     public func adding(_ lesson: Lesson, to dictionary: String) -> String {
         guard lesson != .nothing else { return dictionary }
-        var lines = dictionary.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        // Not at "\n", because in text from Windows "\r\n" is one character.
+        var lines = dictionary.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
         while lines.last?.trimmingCharacters(in: .whitespaces).isEmpty == true { lines.removeLast() }
         if canBeHint, !lines.contains(where: { $0.trimmingCharacters(in: .whitespaces) == wanted }) { lines.append(wanted) }
         if lesson == .replace {
