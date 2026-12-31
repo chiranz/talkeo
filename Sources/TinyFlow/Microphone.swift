@@ -5,19 +5,21 @@ import TinyFlowCore
 final class Microphone {
     static let queue = DispatchQueue(label: "tinyflow.audio", qos: .userInteractive)
 
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()
     private var observer: NSObjectProtocol?
 
     /// `onFailure` is called on `queue` if the input is lost later on.
     func start(onSamples: @escaping ([Float]) -> Void, onFailure: @escaping (Error) -> Void) throws {
-        // macOS stops the engine when the input changes, for example when AirPods connect. Carry on with the new one.
+        // macOS stops the engine when the input changes, for example when AirPods connect. Carry on with the new one,
+        // in a new engine: the old one can still have the old format, and recording in that would crash.
         observer = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
         ) { [weak self] _ in
             Self.queue.async {
                 guard let self, self.observer != nil, !self.engine.isRunning else { return }
-                self.engine.inputNode.removeTap(onBus: 0)
-                do { try self.listen(onSamples) } catch { onFailure(error) }
+                self.stop()
+                self.engine = AVAudioEngine()
+                do { try self.start(onSamples: onSamples, onFailure: onFailure) } catch { onFailure(error) }
             }
         }
         try listen(onSamples)
@@ -40,14 +42,18 @@ final class Microphone {
         else { throw EngineError(message: "No microphone found") }
 
         input.installTap(onBus: 0, bufferSize: 2048, format: format) { buffer, _ in
-            guard let channel = buffer.floatChannelData?[0],
+            guard let channels = buffer.floatChannelData,
                   let source = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: buffer.frameLength),
                   let output = AVAudioPCMBuffer(
                       pcmFormat: target,
                       frameCapacity: AVAudioFrameCount(Double(buffer.frameLength) * 16_000 / format.sampleRate) + 64)
             else { return }
             source.frameLength = buffer.frameLength
-            source.floatChannelData![0].update(from: channel, count: Int(buffer.frameLength))
+            // All of them, because on an audio interface the microphone need not be on the first.
+            let mixed = source.floatChannelData![0], count = Int(buffer.format.channelCount)
+            for frame in 0..<Int(buffer.frameLength) {
+                mixed[frame] = (0..<count).reduce(0) { $0 + channels[$1][frame] } / Float(count)
+            }
             var isSupplied = false
             converter.convert(to: output, error: nil) { _, status in
                 status.pointee = isSupplied ? .noDataNow : .haveData

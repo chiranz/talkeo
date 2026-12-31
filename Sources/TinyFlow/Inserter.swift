@@ -7,7 +7,7 @@ import TinyFlowCore
 final class Inserter {
     enum Outcome { case pasted, copied, passwordField }
 
-    nonisolated static let vKey: Int64 = 9
+    nonisolated static let usualVKey: Int64 = 9
     /// Stamped on our own Cmd+V so the key listener does not mistake it for the user typing.
     nonisolated static let eventMarker: Int64 = 0x54_46_4C_57
     /// Slow apps read the clipboard late, so it is given back after a moment rather than at once.
@@ -52,8 +52,9 @@ final class Inserter {
         restore?.cancel()
         clipboard.put(text)
         let source = CGEventSource(stateID: .privateState)
+        let vKey = CGKeyCode(Self.currentVKey())
         for isDown in [true, false] {
-            let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(Self.vKey), keyDown: isDown)
+            let event = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: isDown)
             event?.flags = .maskCommand
             event?.setIntegerValueField(.eventSourceUserData, value: Self.eventMarker)
             event?.post(tap: .cgSessionEventTap)
@@ -61,6 +62,29 @@ final class Inserter {
         let work = DispatchWorkItem { [clipboard] in clipboard.restore() }
         restore = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.restoreDelay, execute: work)
+    }
+
+    /// The key that means V together with Cmd. It is elsewhere on layouts such as Dvorak.
+    static func currentVKey() -> Int64 {
+        guard let layout = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue() else { return usualVKey }
+        return vKey(in: layout)
+    }
+
+    static func vKey(in layout: TISInputSource) -> Int64 {
+        guard let property = TISGetInputSourceProperty(layout, kTISPropertyUnicodeKeyLayoutData) else { return usualVKey }
+        let data = Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue() as Data
+        let command = UInt32(cmdKey >> 8) & 0xFF
+        return data.withUnsafeBytes { bytes in
+            let keys = bytes.bindMemory(to: UCKeyboardLayout.self).baseAddress!
+            func isV(_ key: Int64) -> Bool {
+                var deadKeys: UInt32 = 0, length = 0
+                var characters = [UniChar](repeating: 0, count: 4)
+                let status = UCKeyTranslate(keys, UInt16(key), UInt16(kUCKeyActionDown), command, UInt32(LMGetKbdType()),
+                                            OptionBits(kUCKeyTranslateNoDeadKeysMask), &deadKeys, 4, &length, &characters)
+                return status == noErr && length == 1 && characters[0] == 0x76
+            }
+            return isV(usualVKey) ? usualVKey : (0..<128).first(where: isV) ?? usualVKey
+        }
     }
 
     /// Runs once Ctrl, Cmd and the rest are up, so they do not mix with the paste. Gives up waiting after a second.

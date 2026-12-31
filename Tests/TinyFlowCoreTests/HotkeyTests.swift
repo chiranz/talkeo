@@ -66,6 +66,50 @@ final class HotkeyTests: XCTestCase {
         XCTAssertEqual(fn(true, 61).action, .start)
     }
 
+    func testPressAfterLockingWithTheKeyDownCounts() {
+        _ = fn(true, 0)
+        machine.setHandsFree(false) // what locking the screen does
+        XCTAssertEqual(machine.keyDown(keyCode: 49), Decision(.none, swallow: false), "Space must type")
+        XCTAssertEqual(fn(false, 1), Decision(.none, swallow: true), "macOS did not see the press either")
+        XCTAssertEqual(fn(false, 1), Decision(.none, swallow: false))
+        _ = fn(true, 5)
+        machine.setHandsFree(false)
+        XCTAssertEqual(fn(true, 60), Decision(.start, swallow: true))
+        XCTAssertEqual(fn(false, 62), Decision(.finish, swallow: true))
+    }
+
+    func testHiddenReleaseIsNoticedLater() {
+        _ = fn(true, 0)
+        XCTAssertEqual(machine.check(modifiersDown: .maskSecondaryFn), .none)
+        XCTAssertEqual(machine.check(modifiersDown: []), .finish)
+        XCTAssertEqual(machine.check(modifiersDown: []), .none)
+        XCTAssertEqual(fn(true, 5).action, .start)
+        XCTAssertEqual(machine.check(modifiersDown: []), .none, "a keyboard that does not report the key is left alone")
+        XCTAssertEqual(fn(false, 7).action, .finish)
+    }
+
+    func testLosingTheListenerEndsEveryDictation() {
+        XCTAssertEqual(machine.listenerWasLost(), .none)
+        _ = fn(true, 0)
+        XCTAssertEqual(machine.listenerWasLost(), .finish)
+        machine.setHandsFree(true)
+        XCTAssertEqual(machine.listenerWasLost(), .finish)
+        XCTAssertEqual(machine.listenerWasLost(), .none)
+    }
+
+    func testChangingTheKeyKeepsHandsFreeGoing() {
+        machine.setHandsFree(true)
+        machine = machine.using(.rightOption)
+        let down = CGEventFlags(rawValue: CGEventFlags.maskAlternate.rawValue | 0x40)
+        XCTAssertEqual(machine.flagsChanged(keyCode: 61, flags: down, at: 9).action, .finish)
+    }
+
+    func testBothCommandKeysAreAShortcut() {
+        machine = HotkeyMachine(hotkey: .rightCommand)
+        let both = CGEventFlags(rawValue: CGEventFlags.maskCommand.rawValue | 0x18)
+        XCTAssertEqual(machine.flagsChanged(keyCode: 54, flags: both, at: 0), Decision(.none, swallow: false))
+    }
+
     func testTwoSlowTapsAreNotADoubleTap() {
         _ = fn(true, 0); _ = fn(false, 0.1)
         XCTAssertEqual(fn(true, 0.6).action, .start)

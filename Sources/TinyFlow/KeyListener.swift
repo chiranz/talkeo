@@ -13,14 +13,23 @@ final class KeyListener: @unchecked Sendable {
     private let lock = NSLock()
     private var machine: HotkeyMachine
     private var tap: CFMachPort?
+    private var vKey = Inserter.usualVKey
 
     init(hotkey: Hotkey) { machine = HotkeyMachine(hotkey: hotkey) }
 
-    func use(_ hotkey: Hotkey) { lock.withLock { machine = HotkeyMachine(hotkey: hotkey) } }
+    func use(_ hotkey: Hotkey) { lock.withLock { machine = machine.using(hotkey) } }
     func setHandsFree(_ on: Bool) { lock.withLock { machine.setHandsFree(on) } }
 
     /// Call regularly: the Accessibility permission can come and go while the app runs.
     @MainActor func update(isAllowed: Bool) {
+        // The user can switch layouts at any time.
+        let vKey = Inserter.currentVKey()
+        let modifiers = CGEventSource.flagsState(.hidSystemState)
+        let missed = lock.withLock {
+            self.vKey = vKey
+            return tap != nil && !isAllowed ? machine.listenerWasLost() : machine.check(modifiersDown: modifiers)
+        }
+        if missed != .none { onAction(missed) }
         if !isAllowed {
             if let tap { CFMachPortInvalidate(tap) }
             tap = nil
@@ -61,10 +70,14 @@ final class KeyListener: @unchecked Sendable {
             DispatchQueue.main.async { MainActor.assumeIsolated { self.update(isAllowed: Permissions.controlsAllApps()) } }
         case .flagsChanged:
             let now = ProcessInfo.processInfo.systemUptime
-            decision = lock.withLock { machine.flagsChanged(keyCode: keyCode, flags: event.flags, at: now) }
+            decision = lock.withLock {
+                let decision = machine.flagsChanged(keyCode: keyCode, flags: event.flags, at: now)
+                if decision.action == .start { _ = machine.check(modifiersDown: CGEventSource.flagsState(.hidSystemState)) }
+                return decision
+            }
         case .keyDown:
             let modifiers = event.flags.intersection([.maskCommand, .maskControl, .maskAlternate, .maskShift])
-            if keyCode == Inserter.vKey, modifiers == [.maskCommand, .maskControl] {
+            if keyCode == lock.withLock({ vKey }), modifiers == [.maskCommand, .maskControl] {
                 if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
                     DispatchQueue.main.async { MainActor.assumeIsolated { self.onPasteLast() } }
                 }

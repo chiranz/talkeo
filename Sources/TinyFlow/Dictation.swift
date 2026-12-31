@@ -28,6 +28,8 @@ final class Dictation: ObservableObject {
     private let inserter = Inserter()
     private let speech = SpeechWorker()
     private var recording: Recording?
+    /// Let go of, but still listening for the end of the last word.
+    private weak var ending: Recording?
     private var reset: DispatchWorkItem?
 
     init(settings: Settings, permissions: Permissions) {
@@ -61,16 +63,17 @@ final class Dictation: ObservableObject {
         let recording = Recording(speech: speech, hints: settings.words.hints,
                                   keepsAudio: settings.keepsHistory && settings.keepsAudio)
         self.recording = recording
+        // Or both would hear the first word.
+        ending?.stopListening()
         recording.onLevel = { [weak self, weak recording] level in
             guard let self, self.recording === recording else { return }
             self.levels.removeFirst()
             self.levels.append(level)
         }
-        recording.onFailure = { [weak self, weak recording] message in
+        recording.onFailure = { [weak self, weak recording] in
+            // What was heard until then still counts.
             guard let self, self.recording === recording else { return }
-            self.recording = nil
-            self.onHandsFreeFromBar(false)
-            self.show(.message(message), for: 3)
+            self.finishFromBar()
         }
         recording.start()
         // Checked now as well as later, because the focus can move on. In the background, because a busy app answers late.
@@ -92,6 +95,7 @@ final class Dictation: ObservableObject {
     private func finish() {
         guard let recording else { return }
         self.recording = nil
+        ending = recording
         show(.transcribing)
         recording.finish { [weak self] result in
             guard let self else { return }
@@ -106,11 +110,11 @@ final class Dictation: ObservableObject {
                 let isProtected = Inserter.isKeyboardProtected
                 let outcome = self.inserter.insert(text)
                 if isCurrent { self.report(outcome) }
+                if isCurrent, outcome == .pasted, let problem = recording.problem { self.show(.message(problem), for: 3) }
                 self.lastText = nil
                 recording.privacyCheck.notify(queue: .main) {
                     MainActor.assumeIsolated {
-                        // What was said into a password field may be the password, so it is not remembered anywhere.
-                        if !recording.isPrivate, !isProtected, outcome != .passwordField {
+                        if Self.mayRemember(startedInPasswordField: recording.isPrivate, isKeyboardProtected: isProtected, outcome) {
                             self.lastText = text
                             self.onInserted(text, recording.samples, recording.levels)
                         } else if self.settings.keepsHistory, outcome != .passwordField, self.phase == .idle {
@@ -122,6 +126,11 @@ final class Dictation: ObservableObject {
                 if isCurrent { self.show(.message(error.localizedDescription), for: 3) }
             }
         }
+    }
+
+    /// What was said into a password field may be the password, so it is not remembered anywhere.
+    static func mayRemember(startedInPasswordField: Bool, isKeyboardProtected: Bool, _ outcome: Inserter.Outcome) -> Bool {
+        !startedInPasswordField && !isKeyboardProtected && outcome != .passwordField
     }
 
     private func cancel() {
@@ -187,7 +196,7 @@ private final class Recording: @unchecked Sendable {
     private static let tail: TimeInterval = 0.15
 
     var onLevel: @MainActor (Float) -> Void = { _ in }
-    var onFailure: @MainActor (String) -> Void = { _ in }
+    var onFailure: @MainActor () -> Void = {}
     /// Read on the main thread, once recognition has finished.
     private(set) var heardSound = false
     /// Whether a password field had the focus at the start. Set on the main thread, before `privacyCheck` is done.
@@ -196,6 +205,8 @@ private final class Recording: @unchecked Sendable {
     /// Filled only if audio is kept. Same rule for reading.
     private(set) var samples: [Int16] = []
     private(set) var levels: [Float] = []
+    /// Why it ended early. Same rule for reading.
+    var problem: String? { failure?.localizedDescription }
 
     private let speech: SpeechWorker
     private let hints: [String]
@@ -203,6 +214,8 @@ private final class Recording: @unchecked Sendable {
     private let microphone = Microphone()
     private var session: SpeechSession?
     private var failure: Error?
+    /// Used only on the microphone's queue.
+    private var end: DispatchWorkItem?
 
     init(speech: SpeechWorker, hints: [String], keepsAudio: Bool) {
         self.speech = speech
@@ -238,17 +251,30 @@ private final class Recording: @unchecked Sendable {
     }
 
     func finish(_ completion: @escaping @MainActor (Result<String, Error>) -> Void) {
-        Microphone.queue.asyncAfter(deadline: .now() + Self.tail) {
+        let end = DispatchWorkItem {
             self.microphone.stop()
             self.speech.queue.async {
                 let result = Result { () throws -> String in
-                    if let failure = self.failure { throw failure }
-                    return try self.session?.finish() ?? ""
+                    guard let failure = self.failure else { return try self.session?.finish() ?? "" }
+                    // The microphone was lost, but not what it heard before.
+                    let text = (try? self.session?.finish()) ?? ""
+                    if text.isEmpty { throw failure }
+                    return text
                 }
                 self.session = nil
                 DispatchQueue.main.async { MainActor.assumeIsolated { completion(result) } }
             }
         }
+        Microphone.queue.async { self.end = end }
+        Microphone.queue.asyncAfter(deadline: .now() + Self.tail) { self.endNow() }
+    }
+
+    /// Ends the tail early, because the next dictation begins.
+    func stopListening() { Microphone.queue.async { self.endNow() } }
+
+    private func endNow() {
+        end?.perform()
+        end = nil
     }
 
     func cancel() {
@@ -267,7 +293,7 @@ private final class Recording: @unchecked Sendable {
         guard failure == nil else { return }
         do { try work() } catch {
             failure = error
-            DispatchQueue.main.async { MainActor.assumeIsolated { self.onFailure(error.localizedDescription) } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.onFailure() } }
         }
     }
 }

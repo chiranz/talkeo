@@ -32,6 +32,16 @@ public enum Hotkey: String, CaseIterable, Sendable {
         }
     }
 
+    /// The same for the left key of the same kind.
+    var leftMask: UInt64 {
+        switch self {
+        case .fn: 0
+        case .rightOption: 0x20
+        case .rightCommand: 0x08
+        case .rightControl: 0x01
+        }
+    }
+
     var ownFlag: CGEventFlags {
         switch self {
         case .fn: .maskSecondaryFn
@@ -63,10 +73,18 @@ public struct HotkeyMachine {
     private var mode = Mode.idle
     private var isDown = false
     private var swallowedPress = false
+    private var sawFlag = false
     private var pressedAt = -Double.infinity
     private var tappedAt = -Double.infinity
 
     public init(hotkey: Hotkey) { self.hotkey = hotkey }
+
+    /// The same dictation, with another key.
+    public func using(_ hotkey: Hotkey) -> HotkeyMachine {
+        var machine = HotkeyMachine(hotkey: hotkey)
+        machine.mode = mode == .idle ? .idle : .handsFree
+        return machine
+    }
 
     public mutating func flagsChanged(keyCode: Int64, flags: CGEventFlags, at time: Double) -> Decision {
         guard hotkey.keyCodes.contains(keyCode) else {
@@ -79,15 +97,20 @@ public struct HotkeyMachine {
             mode = .idle
             return Decision(.finish, swallow: true)
         }
-        guard nowDown != isDown else { return Decision(.none, swallow: false) }
+        guard nowDown != isDown else {
+            // The dictation can end by itself while the key is down. macOS did not see the press, so it must not see this.
+            defer { if !nowDown { swallowedPress = false } }
+            return Decision(.none, swallow: !nowDown && swallowedPress)
+        }
         isDown = nowDown
+        sawFlag = false
         return nowDown ? press(flags: flags, at: time) : release(at: time)
     }
 
     private mutating func press(flags: CGEventFlags, at time: Double) -> Decision {
         let others = CGEventFlags([.maskCommand, .maskAlternate, .maskControl, .maskShift, .maskSecondaryFn])
             .subtracting(hotkey.ownFlag)
-        swallowedPress = flags.isDisjoint(with: others)
+        swallowedPress = flags.isDisjoint(with: others) && flags.rawValue & hotkey.leftMask == 0
         guard swallowedPress else { return Decision(.none, swallow: false) }
         pressedAt = time
         if mode == .handsFree {
@@ -138,6 +161,27 @@ public struct HotkeyMachine {
         return .finish
     }
 
+    /// The listener is gone for good, so no key can end the dictation any more.
+    public mutating func listenerWasLost() -> Action {
+        defer { setHandsFree(false) }
+        return mode == .idle ? .none : .finish
+    }
+
+    /// Call at the start and now and then with the modifiers that are down. A password field or the lock screen can hide the release,
+    /// and the microphone must not stay on. It counts only if this key showed up in them earlier in the same press.
+    public mutating func check(modifiersDown: CGEventFlags) -> Action {
+        guard isDown else { return .none }
+        if modifiersDown.contains(hotkey.ownFlag) {
+            sawFlag = true
+            return .none
+        }
+        return sawFlag ? listenerWasInterrupted() : .none
+    }
+
     /// Keeps the key in step when dictation is started or ended from the bar.
-    public mutating func setHandsFree(_ on: Bool) { mode = on ? .handsFree : .idle }
+    public mutating func setHandsFree(_ on: Bool) {
+        mode = on ? .handsFree : .idle
+        // The release may never come, for example behind the lock screen, and the next press must count.
+        if !on { isDown = false }
+    }
 }
