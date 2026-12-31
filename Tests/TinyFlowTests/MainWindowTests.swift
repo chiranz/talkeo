@@ -16,7 +16,9 @@ final class MainWindowTests: XCTestCase {
         window.setContentSize(NSSize(width: 500, height: 900))
         window.layoutIfNeeded()
         XCTAssertEqual(window.contentView?.frame.size, NSSize(width: 500, height: 900), "it can be made taller")
+        NSApplication.shared.setActivationPolicy(.regular)
         window.close()
+        XCTAssertEqual(NSApp.activationPolicy(), .accessory, "out of the Dock and Cmd+Tab again")
         XCTAssertNotNil(window.contentView, "it can be opened again")
         XCTAssertFalse(AppDelegate().applicationShouldTerminateAfterLastWindowClosed(NSApplication.shared))
     }

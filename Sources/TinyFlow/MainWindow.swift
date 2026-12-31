@@ -32,11 +32,18 @@ final class MainWindow {
         // Dictation carries on without the window, but a recording would play on with no way to stop it.
         closing = NotificationCenter.default.addObserver(
             forName: NSWindow.willCloseNotification, object: window, queue: .main
-        ) { [weak history] _ in MainActor.assumeIsolated { history?.stop() } }
+        ) { [weak history] _ in
+            MainActor.assumeIsolated {
+                history?.stop()
+                NSApp.setActivationPolicy(.accessory)
+            }
+        }
     }
 
     func show(_ tab: Navigation.Tab) {
         navigation.tab = tab
+        // In the Dock and Cmd+Tab while there is a window to switch to, and only in the menu bar otherwise.
+        NSApp.setActivationPolicy(.regular)
         if window.isMiniaturized { window.deminiaturize(nil) } else if !window.isVisible { window.center() }
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)

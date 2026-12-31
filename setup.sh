@@ -55,6 +55,8 @@ setup_mac() {
   rm -rf "$app"
   # Moved, not copied, so that Spotlight finds only one.
   mv build/TinyFlow.app "$app"
+  # macOS would notice by itself, but later, and could show an old icon until then.
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app" || true
   echo
   if pgrep -xq TinyFlow; then echo "TinyFlow is still running the old version: quit it from its menu bar icon first."; fi
   echo "Ready. TinyFlow is in $folder. Open it from Spotlight, or with:  open '$app'"

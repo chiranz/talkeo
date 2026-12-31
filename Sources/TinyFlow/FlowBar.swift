@@ -15,6 +15,7 @@ final class FlowBar {
         panel.isOpaque = false
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
+        panel.canHide = false // Hiding the window with Cmd+H leaves the bar.
         panel.contentView = ClickThroughHost(rootView: FlowBarView(dictation: dictation, settings: settings))
     }
 

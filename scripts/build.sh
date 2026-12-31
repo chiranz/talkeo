@@ -8,6 +8,7 @@ APP=build/TinyFlow.app
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Models"
 cp "$(swift build -c release --show-bin-path)/TinyFlow" "$APP/Contents/MacOS/"
 cp Resources/Info.plist "$APP/Contents/"
+cp Resources/TinyFlow.icns "$APP/Contents/Resources/"
 cp Vendor/Models/* "$APP/Contents/Resources/Models/"
 cp Vendor/TinyASR-LICENSE "$APP/Contents/Resources/"
 if security find-identity -p codesigning | grep -q '"TinyFlow Local"'; then ID="TinyFlow Local"; else

@@ -16,7 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var timer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.mainMenu = Self.editMenu()
+        NSApp.mainMenu = Self.mainMenu()
         let menu = NSMenu()
         menu.delegate = self
         status.menu = menu
@@ -47,7 +47,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         timer = .scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
-        if !permissions.allGranted { window.show(.settings) }
+        // Opened by the user, it shows itself. Started at login, it stays out of the way.
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let isLogin = event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+        if !permissions.allGranted { window.show(.settings) } else if !isLogin { window.show(.history) }
     }
 
     /// Closing the window is not quitting: the key keeps working, and the menu bar icon has Quit.
@@ -90,8 +93,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openHistory() { window.show(.history) }
     @objc private func openSettings() { window.show(.settings) }
 
-    /// A menu bar app has no Edit menu by default, and without one Cmd+V does nothing in its own text fields.
-    private static func editMenu() -> NSMenu {
+    /// Without an Edit menu, Cmd+V does nothing in the app's own text fields.
+    private static func mainMenu() -> NSMenu {
+        let app = NSMenu()
+        app.addItem(withTitle: "Hide TinyFlow", action: #selector(NSApplication.hide), keyEquivalent: "h")
+        app.addItem(withTitle: "Quit TinyFlow", action: #selector(NSApplication.terminate), keyEquivalent: "q")
         let edit = NSMenu(title: "Edit")
         edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
         edit.addItem(withTitle: "Cut", action: #selector(NSText.cut), keyEquivalent: "x")
@@ -101,10 +107,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         edit.addItem(withTitle: "Close", action: #selector(NSWindow.performClose), keyEquivalent: "w")
         edit.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize), keyEquivalent: "m")
         let main = NSMenu()
-        main.addItem(NSMenuItem())
-        let item = NSMenuItem()
-        item.submenu = edit
-        main.addItem(item)
+        for menu in [app, edit] {
+            let item = NSMenuItem()
+            item.submenu = menu
+            main.addItem(item)
+        }
         return main
     }
 }
