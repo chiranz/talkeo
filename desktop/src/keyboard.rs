@@ -1,6 +1,7 @@
 //! Watching keys, and pasting text, on Windows and on Linux with X11. Wayland has its own version in wayland.rs.
 
-use std::sync::mpsc::Sender;
+use std::path::PathBuf;
+use std::sync::mpsc::{self, Sender};
 use std::thread;
 use std::time::Duration;
 
@@ -8,8 +9,8 @@ use arboard::{Clipboard, ImageData};
 use enigo::{Direction, Enigo, Keyboard, Settings};
 
 use crate::Result;
-use crate::app::Message;
-use crate::hotkey::Key;
+use crate::app::{Message, seconds};
+use crate::hotkey::{Key, drop_repeats};
 
 /// Puts text where the cursor is.
 pub trait Paster {
@@ -25,8 +26,15 @@ pub fn watch(key_name: &str, messages: Sender<Message>) {
         "scroll-lock" => rdev::Key::ScrollLock,
         _ => rdev::Key::ControlRight,
     };
+    let (sender, keys) = mpsc::channel();
+    let passed_on = messages.clone();
     thread::spawn(move || {
-        let sender = messages.clone();
+        let pass_on = |(key, down, at)| {
+            let _ = passed_on.send(Message::Key { key, down, at });
+        };
+        if cfg!(windows) { keys.into_iter().for_each(pass_on) } else { drop_repeats(&keys, pass_on) }
+    });
+    thread::spawn(move || {
         let result = rdev::listen(move |event| {
             let name = |key| match key {
                 key if key == dictation => Key::Dictation,
@@ -39,7 +47,7 @@ pub fn watch(key_name: &str, messages: Sender<Message>) {
                 rdev::EventType::ButtonPress(_) => (Key::MouseButton, true),
                 _ => return,
             };
-            let _ = sender.send(Message::key(key, down));
+            let _ = sender.send((key, down, seconds()));
         });
         if let Err(error) = result {
             let _ = messages.send(Message::Fatal(format!("cannot watch the keyboard: {error:?}")));
@@ -48,6 +56,7 @@ pub fn watch(key_name: &str, messages: Sender<Message>) {
 }
 
 enum Saved {
+    Files(Vec<PathBuf>),
     Text(String),
     Image(ImageData<'static>),
     Nothing,
@@ -57,21 +66,40 @@ pub struct DesktopPaster {
     clipboard: Clipboard,
     keys: Enigo,
     saved: Option<Saved>,
+    /// What was selected, which Linux pastes on a middle click.
+    #[cfg(target_os = "linux")]
+    selected: Option<Option<String>>,
     ours: String,
 }
 
 impl DesktopPaster {
     pub fn new() -> Result<DesktopPaster> {
         let keys = Enigo::new(&Settings::default())?;
-        Ok(DesktopPaster { clipboard: Clipboard::new()?, keys, saved: None, ours: String::new() })
+        Ok(DesktopPaster {
+            clipboard: Clipboard::new()?,
+            keys,
+            saved: None,
+            #[cfg(target_os = "linux")]
+            selected: None,
+            ours: String::new(),
+        })
     }
 
     fn holds_our_text(&mut self) -> bool {
         self.clipboard.get_text().is_ok_and(|text| text == self.ours)
     }
 
+    #[cfg(target_os = "linux")]
+    fn selection(&mut self) -> Option<String> {
+        use arboard::{GetExtLinux, LinuxClipboardKind};
+        self.clipboard.get().clipboard(LinuxClipboardKind::Primary).text().ok()
+    }
+
     fn snapshot(&mut self) -> Saved {
-        if let Ok(text) = self.clipboard.get_text() {
+        // Files first, because many file managers offer their names as text too.
+        if let Some(files) = self.clipboard.get().file_list().ok().filter(|files| !files.is_empty()) {
+            Saved::Files(files)
+        } else if let Ok(text) = self.clipboard.get_text() {
             Saved::Text(text)
         } else if let Ok(image) = self.clipboard.get_image() {
             Saved::Image(image)
@@ -80,17 +108,23 @@ impl DesktopPaster {
         }
     }
 
-    fn put(&mut self, text: &str) -> Result<()> {
+    /// On Windows, out of the Win+V history and the cloud clipboard: dictations do not belong there, and what is given
+    /// back was either put there when it was copied, or is a password that must not be. Arboard cannot do it for images.
+    fn set(&mut self) -> arboard::Set<'_> {
         #[cfg(windows)]
         {
             use arboard::SetExtWindows;
-            // Keeps dictations out of the Win+V history and the cloud clipboard.
-            self.clipboard.set().exclude_from_history().exclude_from_cloud().text(text)?;
+            self.clipboard.set().exclude_from_history().exclude_from_cloud()
         }
+        #[cfg(not(windows))]
+        self.clipboard.set()
+    }
+
+    fn put(&mut self, text: &str) -> Result<()> {
+        self.set().text(text)?;
         #[cfg(target_os = "linux")]
         {
             use arboard::{LinuxClipboardKind, SetExtLinux};
-            self.clipboard.set().text(text)?;
             // Shift+Insert reads this second clipboard in many terminals.
             self.clipboard.set().clipboard(LinuxClipboardKind::Primary).text(text)?;
         }
@@ -104,13 +138,21 @@ impl Paster for DesktopPaster {
         if self.saved.is_none() || !self.holds_our_text() {
             self.saved = Some(self.snapshot());
         }
+        #[cfg(target_os = "linux")]
+        {
+            let selection = self.selection();
+            if self.selected.is_none() || selection.as_ref() != Some(&self.ours) {
+                self.selected = Some(selection);
+            }
+        }
         self.put(text)?;
         self.ours = text.to_string();
         thread::sleep(Duration::from_millis(30));
 
         // Linux terminals do not paste on Ctrl+V, but nearly everything there pastes on Shift+Insert.
         let (modifier, key) = if cfg!(windows) {
-            (enigo::Key::Control, enigo::Key::Unicode('v'))
+            // The V key by its number, because layouts such as Russian have no letter "v" to look up.
+            (enigo::Key::Control, enigo::Key::Other(0x56))
         } else {
             (enigo::Key::Shift, enigo::Key::Insert)
         };
@@ -122,13 +164,22 @@ impl Paster for DesktopPaster {
 
     fn restore(&mut self) {
         let Some(saved) = self.saved.take() else { return };
+        #[cfg(target_os = "linux")]
+        if let Some(text) = self.selected.take().flatten() {
+            use arboard::{LinuxClipboardKind, SetExtLinux};
+            if self.selection().as_ref() == Some(&self.ours) {
+                let _ = self.clipboard.set().clipboard(LinuxClipboardKind::Primary).text(text);
+            }
+        }
         if !self.holds_our_text() {
             return;
         }
         let _ = match saved {
-            Saved::Text(text) => self.clipboard.set_text(text),
-            Saved::Image(image) => self.clipboard.set_image(image),
-            // Perhaps files, which cannot be read back here. Leaving the dictated text is better than an empty clipboard.
+            // Emptied first, because on Windows the dictated text would stay next to the files.
+            Saved::Files(files) => self.clipboard.clear().and_then(|()| self.set().file_list(&files)),
+            Saved::Text(text) => self.set().text(text),
+            Saved::Image(image) => self.set().image(image),
+            // Empty, or something that cannot be read back here. Leaving the dictated text is better than an empty clipboard.
             Saved::Nothing => Ok(()),
         };
     }

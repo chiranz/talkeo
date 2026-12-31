@@ -106,6 +106,9 @@ pub fn transcribe_file(models: &'static Models, file: &str, words: &WordList) ->
             wav.samples::<i32>().map(|x| x.map(|x| x as f32 / full_scale)).collect::<std::result::Result<_, _>>()?
         }
     };
+    if format.sample_rate < 1_000 || format.channels == 0 {
+        return Err("this recording has no usable sample rate or channels".into());
+    }
     let channels = usize::from(format.channels);
     let mono: Vec<f32> = samples.chunks(channels).map(|frame| frame.iter().sum::<f32>() / channels as f32).collect();
     let mut speech = Speech::new(models, format.sample_rate, words)?;

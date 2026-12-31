@@ -15,12 +15,12 @@ next js => Next.js
 ";
 
 pub fn folder() -> Result<PathBuf> {
+    // An empty one counts as not set, or the settings would end up in whatever folder this was started from.
+    let variable = |name| env::var_os(name).filter(|value| !value.is_empty()).map(PathBuf::from);
     let base = if cfg!(windows) {
-        env::var_os("APPDATA").map(PathBuf::from)
+        variable("APPDATA")
     } else {
-        env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .or_else(|| Some(PathBuf::from(env::var_os("HOME")?).join(".config")))
+        variable("XDG_CONFIG_HOME").or_else(|| Some(variable("HOME")?.join(".config")))
     };
     let folder = base.ok_or("no home folder found for the settings")?.join("tinyflow");
     fs::create_dir_all(&folder)?;
@@ -36,7 +36,19 @@ pub fn dictionary_path() -> Result<PathBuf> {
 }
 
 pub fn word_list() -> Result<WordList> {
-    Ok(WordList::parse(&fs::read_to_string(dictionary_path()?)?))
+    let path = dictionary_path()?;
+    let file = fs::read(&path).map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let text = String::from_utf8(file).map_err(|_| format!("{} is not saved as UTF-8", path.display()))?;
+    Ok(WordList::parse(&text))
+}
+
+/// A dictionary that cannot be read must not cost anyone a dictation.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+pub fn word_list_or_empty() -> WordList {
+    word_list().unwrap_or_else(|error| {
+        eprintln!("tinyflow: {error}. Carrying on without the dictionary");
+        WordList::parse("")
+    })
 }
 
 pub fn save_key(name: &str) -> Result<()> {

@@ -48,10 +48,14 @@ where
         let _ = audio.send(Message::Audio(dictation, data.chunks(channels).map(mono).collect()));
     };
     let on_error = move |error: cpal::Error| {
-        // These are reported while the recording carries on.
-        if !matches!(error.kind(), ErrorKind::DeviceChanged | ErrorKind::Xrun | ErrorKind::RealtimeDenied) {
-            let _ = failures.send(Message::MicrophoneFailed(dictation, error.to_string()));
-        }
+        let message = match error.kind() {
+            // These are reported while the recording carries on.
+            ErrorKind::DeviceChanged | ErrorKind::Xrun | ErrorKind::RealtimeDenied => return,
+            // On Windows, also when another microphone became the default and this one still works.
+            ErrorKind::StreamInvalidated => Message::MicrophoneInDoubt(dictation),
+            _ => Message::MicrophoneFailed(dictation, error.to_string()),
+        };
+        let _ = failures.send(message);
     };
     Ok(device.build_input_stream(config, on_audio, on_error, None)?)
 }
