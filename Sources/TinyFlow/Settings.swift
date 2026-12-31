@@ -16,7 +16,9 @@ final class Settings: ObservableObject {
         }
     }
     private(set) var words: WordList
-    private let defaults = UserDefaults.standard
+    /// Why "Open at login" did not change.
+    @Published private(set) var loginProblem: String?
+    private let defaults: UserDefaults
 
     static let starterDictionary = """
     TypeScript
@@ -25,7 +27,8 @@ final class Settings: ObservableObject {
     postguzz => Postgres
     """
 
-    init() {
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         hotkey = defaults.string(forKey: "hotkey").flatMap(Hotkey.init) ?? .fn
         showsIdleBar = defaults.object(forKey: "showsIdleBar") as? Bool ?? true
         keepsHistory = defaults.bool(forKey: "keepsHistory")
@@ -38,11 +41,16 @@ final class Settings: ObservableObject {
     var opensAtLogin: Bool {
         get { SMAppService.mainApp.status == .enabled }
         set {
-            objectWillChange.send()
+            loginProblem = nil
             do {
                 if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             } catch {
+                loginProblem = error.localizedDescription
                 NSLog("TinyFlow: could not change the login item: \(error.localizedDescription)")
+            }
+            if newValue, SMAppService.mainApp.status == .requiresApproval {
+                loginProblem = "Switch TinyFlow on in System Settings > General > Login Items."
+                SMAppService.openSystemSettingsLoginItems()
             }
         }
     }

@@ -115,6 +115,40 @@ final class HistoryListTests: XCTestCase {
         XCTAssertNil(history.problem)
     }
 
+    func testFailedDeleteShowsTheEntryAgain() async throws {
+        let history = try await open("a", "b")
+        let day = folder.appendingPathComponent(history.entries[0].day).path
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: day)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: day) }
+        history.delete(history.entries[0])
+        history.finish()
+        try await settle(history)
+        XCTAssertEqual(history.entries.map(\.text), ["a", "b"])
+        XCTAssertNotNil(history.problem)
+    }
+
+    func testOnlyWhatTheUserTurnedOnIsKept() async throws {
+        let name = "tinyflow.tests.\(UUID())"
+        let settings = Settings(defaults: try XCTUnwrap(UserDefaults(suiteName: name)))
+        defer { UserDefaults().removePersistentDomain(forName: name) }
+        let history = try await open()
+        let sound = [Int16](repeating: 0, count: 16_000)
+        settings.keepsAudio = true
+        history.keep("off", samples: sound, levels: [1], settings: settings)
+        try await settle(history)
+        XCTAssertEqual(onDisk, [], "history is off until it is turned on")
+        settings.keepsHistory = true
+        settings.keepsAudio = false
+        history.keep("text", samples: sound, levels: [1], settings: settings)
+        try await settle(history)
+        XCTAssertNil(try XCTUnwrap(history.entries.first).audio)
+        settings.keepsAudio = true
+        history.keep("both", samples: sound, levels: [1], settings: settings)
+        try await settle(history)
+        XCTAssertNotNil(try XCTUnwrap(history.entries.first).audio)
+        XCTAssertEqual(onDisk, ["both", "text"])
+    }
+
     func testAnUndeletableOldDayDoesNotHideTheRest() async throws {
         let old = try HistoryStore(root: folder).add("old", at: Date().addingTimeInterval(-60 * 86_400))
         let day = folder.appendingPathComponent(old.day).path

@@ -54,10 +54,19 @@ final class History: NSObject, ObservableObject {
         }
     }
 
+    /// Keeps a dictation if, and as far as, the user turned that on.
+    func keep(_ text: String, samples: [Int16], levels: [Float], settings: Settings) {
+        guard settings.keepsHistory else { return }
+        add(text, samples: settings.keepsAudio ? samples : [], levels: levels)
+    }
+
     func add(_ text: String, samples: [Int16], levels: [Float]) {
         let time = Date()
         problem = nil
-        run { try $0.add(text, samples: samples, levels: levels, at: time) } then: { self.entries.insert($0, at: 0) }
+        run { try $0.add(text, samples: samples, levels: levels, at: time) } then: {
+            self.entries.insert($0, at: 0)
+            if !samples.isEmpty, $0.audio == nil { self.problem = "The recording could not be saved, only the text." }
+        }
     }
 
     func change(_ entry: HistoryEntry, to text: String) {
@@ -97,7 +106,11 @@ final class History: NSObject, ObservableObject {
     private func finishDeleting() {
         for entry in deleted {
             leaving.insert(entry.id)
-            run { try $0.delete(entry) } then: { self.leaving.remove(entry.id) }
+            run { try $0.delete(entry) } then: { self.leaving.remove(entry.id) } failed: {
+                // It is still there, so show it.
+                self.leaving.remove(entry.id)
+                self.reload()
+            }
         }
         deleted = []
     }
@@ -134,7 +147,7 @@ final class History: NSObject, ObservableObject {
         do {
             let player = try AVAudioPlayer(contentsOf: url)
             player.delegate = self
-            player.play()
+            guard player.play() else { throw EngineError(message: "The recording could not be played.") }
             self.player = player
             playing = entry.id
             timer = .scheduledTimer(withTimeInterval: 1 / 30, repeats: true) { [weak self] _ in
@@ -160,14 +173,17 @@ final class History: NSObject, ObservableObject {
 
     // MARK: Helpers
 
-    private func run<Value>(_ work: @escaping (HistoryStore) throws -> Value, then done: @escaping @MainActor (Value) -> Void = { _ in }) {
+    private func run<Value>(_ work: @escaping (HistoryStore) throws -> Value, then done: @escaping @MainActor (Value) -> Void = { _ in },
+                            failed: @escaping @MainActor () -> Void = {}) {
         queue.async { [store] in
             let result = Result { try work(store) }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     switch result {
                     case .success(let value): done(value)
-                    case .failure(let error): self.report(error)
+                    case .failure(let error):
+                        self.report(error)
+                        failed()
                     }
                 }
             }

@@ -27,7 +27,7 @@ final class MainWindow {
         // The green button makes it as tall as the screen. A full screen would be mostly empty.
         window.collectionBehavior = .fullScreenNone
         window.contentView = NSHostingView(rootView: MainView(
-            settings: settings, permissions: permissions, history: history, navigation: navigation))
+            settings: settings, permissions: permissions, history: history, navigation: navigation, fix: WordFix()))
         window.setContentSize(NSSize(width: 500, height: 680))
         // Dictation carries on without the window, but a recording would play on with no way to stop it.
         closing = NotificationCenter.default.addObserver(
@@ -58,6 +58,7 @@ struct MainView: View {
     @ObservedObject var permissions: Permissions
     @ObservedObject var history: History
     @ObservedObject var navigation: Navigation
+    let fix: WordFix
     @State private var trial = ""
     @State private var asksToDeleteAll = false
     @Namespace private var tabLine
@@ -73,7 +74,7 @@ struct MainView: View {
             .padding(EdgeInsets(top: 40, leading: 32, bottom: 0, trailing: 32))
             Rectangle().fill(.white.opacity(0.08)).frame(height: 1)
             switch navigation.tab {
-            case .history: HistoryView(history: history, settings: settings, navigation: navigation)
+            case .history: HistoryView(history: history, settings: settings, navigation: navigation, fix: fix)
             case .settings: ScrollView { settingsPage }
             }
         }
@@ -137,6 +138,7 @@ struct MainView: View {
             section("General") {
                 toggle("Show the bar when idle", isOn: $settings.showsIdleBar)
                 toggle("Open at login", isOn: $settings.opensAtLogin)
+                if let problem = settings.loginProblem { note(problem) }
             }
         }
         .padding(EdgeInsets(top: 0, leading: 32, bottom: 24, trailing: 32))
@@ -149,7 +151,7 @@ struct MainView: View {
             .disabled(!settings.keepsHistory).opacity(settings.keepsHistory ? 1 : 0.5)
         row("Delete all history") {
             Button("Delete…") { asksToDeleteAll = true }
-                .accessibilityLabel("Delete All History…").disabled(history.entries.isEmpty)
+                .accessibilityLabel("Delete All History…").disabled(history.entries.isEmpty && history.deleted.isEmpty)
         }
         .confirmationDialog("Delete all history?", isPresented: $asksToDeleteAll) {
             Button("Delete All", role: .destructive, action: history.deleteAll)

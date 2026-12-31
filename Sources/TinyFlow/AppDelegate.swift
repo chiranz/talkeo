@@ -17,6 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = Self.mainMenu()
+        // The dictionary is for exact spellings, so macOS must not correct what is typed into it.
+        for change in ["QuoteSubstitution", "DashSubstitution", "SpellingCorrection"] {
+            UserDefaults.standard.set(false, forKey: "NSAutomatic\(change)Enabled")
+        }
         let menu = NSMenu()
         menu.delegate = self
         status.menu = menu
@@ -26,8 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dictation.onHandsFreeFromBar = { [weak self] in self?.keys.setHandsFree($0) }
         dictation.onNeedsPermission = { [weak self] in self?.window.show(.settings) }
         dictation.onInserted = { [weak self] text, samples, levels in
-            guard let self, self.settings.keepsHistory else { return }
-            self.history.add(text, samples: self.settings.keepsAudio ? samples : [], levels: levels)
+            guard let self else { return }
+            self.history.keep(text, samples: samples, levels: levels, settings: self.settings)
         }
         settings.$hotkey.dropFirst().sink { [weak self] in self?.keys.use($0) }.store(in: &subscriptions)
         dictation.$phase.sink { [weak self] in

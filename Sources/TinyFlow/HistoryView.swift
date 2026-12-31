@@ -7,13 +7,7 @@ struct HistoryView: View {
     @ObservedObject var navigation: Navigation
     @State private var selected: UUID?
     @State private var expanded: Set<UUID> = []
-    @State private var fixing: UUID?
-    /// Kept here, because a row forgets everything when it is scrolled away.
-    @State private var draft = ""
-    @State private var corrections: [Correction] = []
-    @State private var remembered: [String] = []
-    @State private var dictionaryBefore = ""
-    @State private var learned: (note: String, previousDictionary: String?)?
+    @ObservedObject var fix: WordFix
     @FocusState private var hasFocus: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -32,15 +26,17 @@ struct HistoryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .bottom) {
-            if !history.deleted.isEmpty { undo } else if let correction = corrections.first { question(correction) } else if let learned { note(learned) }
+            if !history.deleted.isEmpty { undo } else if let correction = fix.corrections.first { question(correction).id(correction.heard + "\n" + correction.wanted) } else if let learned = fix.learned { note(learned) }
         }
-        .animation(.easeOut(duration: 0.2), value: corrections)
-        .onChange(of: history.entries.map(\.id)) { _, ids in
-            if let fixing, !ids.contains(fixing) { self.fixing = nil; hasFocus = true }
+        .animation(.easeOut(duration: 0.2), value: fix.corrections)
+        // Also at first, because the entry can be deleted while the other tab is showing.
+        .onChange(of: history.entries.map(\.id), initial: true) { _, ids in
+            if let entry = fix.entry, !ids.contains(entry) { fix.entry = nil; hasFocus = true }
         }
-        .task(id: learned?.note) {
-            guard learned != nil, (try? await Task.sleep(for: .seconds(6))) != nil else { return }
-            learned = nil
+        .onDisappear { fix.learned = nil }
+        .task(id: fix.learned?.note) {
+            guard fix.learned != nil, (try? await Task.sleep(for: .seconds(6))) != nil else { return }
+            fix.learned = nil
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: history.entries.map(\.id))
         .animation(.easeOut(duration: 0.2), value: history.deleted.count)
@@ -69,10 +65,10 @@ struct HistoryView: View {
                             .accessibilityAddTraits(.isHeader)
                         ForEach(entries) { entry in
                             HistoryRow(entry: entry, history: history, isSelected: hasFocus && selected == entry.id,
-                                       isExpanded: expanded.contains(entry.id), isFixing: fixing == entry.id,
-                                       draft: $draft, timesShown: navigation.timesShown,
+                                       isExpanded: expanded.contains(entry.id), isFixing: fix.entry == entry.id,
+                                       draft: $fix.draft, timesShown: navigation.timesShown,
                                        toggleExpanded: { expanded.formSymmetricDifference([entry.id]) },
-                                       startFixing: { draft = entry.text; fixing = entry.id },
+                                       startFixing: fix.entry == nil ? { fix.start(entry) } : nil,
                                        endFixing: { finishFixing(entry, saving: $0) })
                                 .id(entry.id)
                                 .transition(.opacity)
@@ -93,16 +89,16 @@ struct HistoryView: View {
             .onKeyPress(keys: ["\u{7F}"], phases: .down) { _ in act(deleteAndSelectNext) }
             .background {
                 Button("Copy") { _ = act(history.copy) }
-                    .keyboardShortcut("c").disabled(selected == nil || fixing != nil).opacity(0).accessibilityHidden(true)
+                    .keyboardShortcut("c").disabled(selected == nil || fix.entry != nil).opacity(0).accessibilityHidden(true)
             }
-            .onAppear { hasFocus = true }
-            .onChange(of: navigation.timesShown) { if fixing == nil { hasFocus = true } }
+            .onAppear { if fix.entry == nil { hasFocus = true } }
+            .onChange(of: navigation.timesShown) { if fix.entry == nil { hasFocus = true } }
         }
     }
 
     private func move(_ step: Int, _ scroll: ScrollViewProxy) -> KeyPress.Result {
         let entries = history.entries
-        guard fixing == nil, !entries.isEmpty else { return .ignored }
+        guard fix.entry == nil, !entries.isEmpty else { return .ignored }
         let current = entries.firstIndex { $0.id == selected }
         let next = current.map { min(max($0 + step, 0), entries.count - 1) } ?? 0
         selected = entries[next].id
@@ -112,7 +108,7 @@ struct HistoryView: View {
 
     private func act(_ action: @escaping (HistoryEntry) -> Void) -> KeyPress.Result {
         // While a word is being fixed, the keys belong to the text.
-        guard fixing == nil, let entry = history.entries.first(where: { $0.id == selected }) else { return .ignored }
+        guard fix.entry == nil, let entry = history.entries.first(where: { $0.id == selected }) else { return .ignored }
         // Not during the view update that key presses arrive in.
         DispatchQueue.main.async { action(entry) }
         return .handled
@@ -129,28 +125,17 @@ struct HistoryView: View {
     // MARK: Learning
 
     private func finishFixing(_ entry: HistoryEntry, saving: Bool) {
-        fixing = nil
+        fix.entry = nil
         hasFocus = true
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = fix.draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard saving, !text.isEmpty, text != entry.text else { return }
         history.change(entry, to: text)
         let found = Correction.all(from: entry.text, to: text)
-        corrections = found.filter { lesson(of: $0) != .nothing }
-        remembered = []
-        dictionaryBefore = settings.dictionary
-        learned = corrections.isEmpty && !found.isEmpty ? ("Fixed here only, because these are ordinary words.", nil) : nil
+        fix.ask(about: found, lesson: lesson)
     }
 
     private func answer(_ correction: Correction, remember: Bool) {
-        if remember {
-            settings.dictionary = correction.adding(lesson(of: correction), to: settings.dictionary)
-            remembered.append("“\(correction.wanted)”")
-        }
-        corrections.removeFirst()
-        // One Undo for all of them, once the questions are over.
-        if corrections.isEmpty, !remembered.isEmpty {
-            learned = ("Added \(remembered.formatted()) to your dictionary.", dictionaryBefore)
-        }
+        fix.answer(correction, remember ? lesson(of: correction) : nil, settings: settings)
     }
 
     private func lesson(of correction: Correction) -> Correction.Lesson {
@@ -178,11 +163,11 @@ struct HistoryView: View {
         .modifier(Floating(shape: RoundedRectangle(cornerRadius: 14)))
     }
 
-    private func note(_ learned: (note: String, previousDictionary: String?)) -> some View {
+    private func note(_ learned: WordFix.Note) -> some View {
         HStack(spacing: 12) {
             Text(learned.note).foregroundStyle(.white.opacity(0.8))
             if let previous = learned.previousDictionary {
-                Button("Undo") { settings.dictionary = previous; self.learned = nil }
+                Button("Undo") { settings.dictionary = previous; fix.learned = nil }
                     .buttonStyle(.plain).fontWeight(.semibold).foregroundStyle(Neon.line)
             }
         }
@@ -231,7 +216,7 @@ struct HistoryView: View {
         HStack(spacing: 12) {
             Text(history.deleted.count == 1 ? "Deleted" : "\(history.deleted.count) deleted").foregroundStyle(.white.opacity(0.8))
             Button("Undo", action: history.undoDelete).buttonStyle(.plain).fontWeight(.semibold)
-                .foregroundStyle(Neon.line).keyboardShortcut("z").disabled(fixing != nil)
+                .foregroundStyle(Neon.line).keyboardShortcut("z").disabled(fix.entry != nil)
         }
         .padding(.horizontal, 16).padding(.vertical, 9)
         .modifier(Floating(shape: Capsule()))
@@ -262,7 +247,8 @@ struct HistoryRow: View {
     @Binding var draft: String
     let timesShown: Int
     let toggleExpanded: () -> Void
-    let startFixing: () -> Void
+    /// Nil while another one is being fixed, so that its text is not lost.
+    let startFixing: (() -> Void)?
     /// Whether to save the draft.
     let endFixing: (Bool) -> Void
     @FocusState private var isWriting: Bool
@@ -355,7 +341,7 @@ struct HistoryRow: View {
 
     @ViewBuilder private var actions: some View {
         Button("Copy") { history.copy(entry) }
-        Button("Fix a Word…", action: startFixing)
+        Button("Fix a Word…") { startFixing?() }.disabled(startFixing == nil)
         if entry.audio != nil {
             Button(isPlaying && !history.isPaused ? "Pause" : "Play") { history.togglePlaying(entry) }
         }
