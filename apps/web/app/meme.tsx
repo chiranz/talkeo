@@ -106,7 +106,6 @@ export function Meme() {
           </g>
         </svg>
       </Seen>
-      <small>It’s a joke. Logos belong to their owners.</small>
     </section>
   );
 }

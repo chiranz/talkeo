@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { sound } from "./sound";
 
 const HEADLINE = "Hold a key. Talk. Let go.";
-const SENTENCES = ["Think faster than you type.", "Own your data.", "All local."].map((text) => text.split(" "));
+const SENTENCES = ["Think faster than you type.", "Own your data.", "Works offline."].map((text) => text.split(" "));
 const WORD_MS = 270;
 const TAP_MS = 250;
 const BARS = 72;

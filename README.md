@@ -96,4 +96,4 @@ Ready-made downloads, automatic updates and a website are planned, for the Mac f
 
 Talkeo was called TinyFlow before. If you installed it under that name, see [Moving from TinyFlow](docs/troubleshooting.md#moving-from-tinyflow).
 
-Talkeo is under the [MIT license](LICENSE). Speech recognition is by [TinyASR](https://github.com/dkaraush/tinyasr), under the Apache 2.0 license.
+Talkeo is under the [MIT license](LICENSE). Speech recognition is by [TinyASR](https://github.com/dkaraush/tinyasr), under the Apache 2.0 license. The other companies' logos in `apps/web/logos` belong to their owners and are not covered by these licenses.
