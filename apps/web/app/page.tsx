@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { Copy } from "./copy";
 import { HoldToTalk } from "./hold-to-talk";
 import { Meme } from "./meme";
+import { SoundSwitch } from "./sound";
 import { Dictionary, HistorySwitch, Offline, Permissions } from "./walkthrough";
 
 const REPO = "https://github.com/chiranz/talkeo";
@@ -71,7 +72,7 @@ export default function Page() {
       <header className="top wrap">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <span className="name"><img src="/icon.svg" alt="" width={32} height={32} />Talkeo</span>
-        <a href={REPO}>GitHub</a>
+        <div><SoundSwitch /><a href={REPO}>GitHub</a></div>
       </header>
 
       <main>

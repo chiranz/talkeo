@@ -1,4 +1,9 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Seen } from "./seen";
+
+// Part of the page itself, so that a logo can never be missing.
+const picture = (logo: string) => `data:image/webp;base64,${readFileSync(join(process.cwd(), "logos", `${logo}.webp`), "base64")}`;
 
 // The corridor: everything lines up with one slope for the ceiling side and one for the floor.
 const top = (x: number) => 205 - 0.1 * x;
@@ -26,7 +31,7 @@ function Door({ x0, x1, logo, name, shut }: (typeof DOORS)[number]) {
       <path d={`M${at(0.1, 0.06)} L${at(0.9, 0.06)} L${at(0.9, 0.94)} L${at(0.1, 0.94)} Z`} fill="none" stroke="#050509" strokeOpacity=".35" strokeWidth="4" strokeLinejoin="round" />
       <circle cx={x0 + w * 0.89} cy={y1 + (b1 - y1) * 0.69} r={wide * 0.036} fill="#d9d5ee" stroke="#050509" strokeWidth="4" />
       <g transform={`matrix(1 ${slope} 0 1 ${x0 + w * (shut ? 0.56 : 0.5)} ${middle - (b0 - y0) * (shut ? 0.29 : 0.1)})`}>
-        <image href={`/logos/${logo}.png`} x={-size / 2} y={-size / 2} width={size} height={size} clipPath="inset(0 round 22%)" />
+        <image href={picture(logo)} x={-size / 2} y={-size / 2} width={size} height={size} clipPath="inset(0 round 22%)" />
         <text y={size / 2 + w * 0.17} textAnchor="middle" fontSize={w * 0.122} fill="#fff" fontWeight="600">{name}</text>
       </g>
     </g>

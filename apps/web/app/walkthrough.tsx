@@ -3,25 +3,35 @@
 // Talkeo's own window (Sources/Talkeo/MainWindow.swift, HistoryView.swift), shown in use. Each scene plays once when
 // it is reached, and stops as soon as somebody uses it. Without JavaScript, or with reduced motion, its end shows.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { sound } from "./sound";
 
 const useLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-/** Walks through the steps, each lasting its number of milliseconds. */
-function useSteps(times: number[], show?: (step: number) => void) {
+type Cue = "tick" | "hum" | "words";
+
+/** Walks through the steps, each lasting its number of milliseconds. The cues sound only when a visitor started it. */
+function useSteps(times: number[], cues: Record<number, Cue>, show?: (step: number) => void) {
   const last = times.length;
   const [step, setStep] = useState(last);
   const [playing, setPlaying] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const timers = useRef<number[]>([]);
   const go = (n: number) => { setStep(n); show?.(n); };
-  const stop = () => { timers.current.forEach(clearTimeout); timers.current = []; setPlaying(false); };
-  const play = (from = 0) => {
+  const stop = () => { sound.hum(false); timers.current.forEach(clearTimeout); timers.current = []; setPlaying(false); };
+  const hear = (n: number) => {
+    const cue = cues[n];
+    sound.hum(cue === "hum");
+    if (cue === "tick") sound.tick();
+    if (cue === "words") sound.words(3);
+  };
+  const play = (from = 0, aloud = true) => {
     stop();
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return go(last);
     go(from);
+    if (aloud) hear(from);
     setPlaying(true);
     let wait = 0;
-    for (let n = from; n < last; n++) timers.current.push(window.setTimeout(() => { go(n + 1); if (n + 1 === last) setPlaying(false); }, (wait += times[n])));
+    for (let n = from; n < last; n++) timers.current.push(window.setTimeout(() => { go(n + 1); if (aloud) hear(n + 1); if (n + 1 === last) setPlaying(false); }, (wait += times[n])));
   };
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -29,10 +39,10 @@ function useSteps(times: number[], show?: (step: number) => void) {
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect();
-      play();
+      play(0, false);
     }, { threshold: 0.6 });
     observer.observe(ref.current!);
-    return () => { observer.disconnect(); timers.current.forEach(clearTimeout); };
+    return () => { observer.disconnect(); sound.hum(false); timers.current.forEach(clearTimeout); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return { step, playing, ref, stop, play };
@@ -86,13 +96,13 @@ const Again = ({ hidden, play }: { hidden: boolean; play: () => void }) =>
 /** The Wi-Fi goes off, and Talkeo still types. */
 export function Offline() {
   const [online, setOnline] = useState(false);
-  const { step, ref, play } = useSteps([900, 700, 700, 1500, 500], (n) => { if (n === 0) setOnline(true); if (n === 2) setOnline(false); });
+  const { step, ref, play } = useSteps([900, 700, 700, 1500, 500], { 2: "tick", 3: "hum", 4: "hum", 5: "words" }, (n) => { if (n === 0) setOnline(true); if (n === 2) setOnline(false); });
   return (
     <div className="laptop scene-box" ref={ref}>
       <div className="screen">
         <div className="menubar">
           <span>{online ? "Wi-Fi on" : "Wi-Fi off"}</span>
-          <button type="button" role="switch" aria-checked={online} aria-label="Wi-Fi" data-spot="wifi" onClick={() => { setOnline(!online); play(3); }}>
+          <button type="button" role="switch" aria-checked={online} aria-label="Wi-Fi" data-spot="wifi" onClick={() => { sound.tick(); setOnline(!online); play(3); }}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" aria-hidden="true">
               <g opacity={online ? 1 : 0.35}><path d="M2.5 9.5a14 14 0 0 1 19 0M6 13.3a9 9 0 0 1 12 0M9.4 17a4 4 0 0 1 5.2 0" /><circle cx="12" cy="20" r=".6" fill="currentColor" /></g>
               {!online && <path d="M4 3l16 18" />}
@@ -120,7 +130,7 @@ export function HistorySwitch() {
   const [on, setOn] = useState(false);
   const [kept, setKept] = useState(false); // Turning it off does not delete what was kept.
   const turn = (value: boolean) => { setOn(value); if (value) setKept(true); };
-  const { step, playing, ref, stop, play } = useSteps([900, 700, 900, 700, 2800, 700, 900, 700], (n) => {
+  const { step, playing, ref, stop, play } = useSteps([900, 700, 900, 700, 2800, 700, 900, 700], { 2: "tick", 4: "words", 6: "tick", 8: "tick" }, (n) => {
     if (n === 0) { setTab("Settings"); setOn(false); setKept(false); }
     if (n === 2) turn(true);
     if (n === 4) setTab("History");
@@ -130,12 +140,12 @@ export function HistorySwitch() {
   const spot = playing ? [undefined, "toggle", "toggle", "History", "History", "Settings", "Settings", "toggle", "toggle"][step] : undefined;
   return (
     <div className="scene-box" ref={ref}>
-      <AppWindow tab={tab} choose={(next) => { stop(); setTab(next); }}>
+      <AppWindow tab={tab} choose={(next) => { stop(); sound.tick(); setTab(next); }}>
         <div className="pane" data-on={tab === "Settings" ? "" : undefined} inert={tab !== "Settings"}>
           <h3>History</h3>
           <div className="row">
             <div><span id="keep">Keep history for 30 days</span><small>Stays on this Mac, unencrypted, and out of Time Machine.</small></div>
-            <button type="button" className="switch" role="switch" aria-checked={on} aria-labelledby="keep" data-spot="toggle" onClick={() => { stop(); turn(!on); }}><i /></button>
+            <button type="button" className="switch" role="switch" aria-checked={on} aria-labelledby="keep" data-spot="toggle" onClick={() => { stop(); sound.tick(); turn(!on); }}><i /></button>
           </div>
           <div className="row" data-dim={on ? undefined : ""}><span>Also keep audio, to listen again</span><span className="switch" aria-hidden="true"><i /></span></div>
         </div>
@@ -149,7 +159,7 @@ export function HistorySwitch() {
             <div className="none">
               <strong>Find what you said earlier</strong>
               <span>Talkeo can keep your dictations for 30 days. They stay on this Mac.</span>
-              <button type="button" onClick={() => { stop(); turn(true); }}>Keep history</button>
+              <button type="button" onClick={() => { stop(); sound.tick(); turn(true); }}>Keep history</button>
             </div>
           )}
         </div>
@@ -164,7 +174,7 @@ const RULE = "you tube => YouTube";
 
 /** A word comes out wrong, gets one line in the dictionary, and comes out right. */
 export function Dictionary() {
-  const { step, playing, ref, play } = useSteps([700, 1300, 900, 700, 1500, 700, 1300]);
+  const { step, playing, ref, play } = useSteps([700, 1300, 900, 700, 1500, 700, 1300], { 1: "hum", 2: "words", 4: "tick", 6: "hum", 7: "words" });
   const said = step >= 7 ? "YouTube" : "you tube";
   return (
     <div className="scene-box" ref={ref}>
@@ -191,7 +201,7 @@ export function Dictionary() {
 const PERMISSIONS = [["Microphone", "To hear you. Audio never leaves this Mac."], ["Accessibility", "To notice the key and paste anywhere."]];
 
 export function Permissions() {
-  const { step, playing, ref, play } = useSteps([900, 700, 900, 700]);
+  const { step, playing, ref, play } = useSteps([900, 700, 900, 700], { 2: "tick", 4: "tick" });
   return (
     <div className="scene-box" ref={ref}>
       <AppWindow tab="Settings">

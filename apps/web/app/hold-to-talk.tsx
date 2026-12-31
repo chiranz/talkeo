@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { sound } from "./sound";
 
 const HEADLINE = "Hold a key. Talk. Let go.";
 const SENTENCES = ["Think faster than you type.", "Own your data.", "All local."].map((text) => text.split(" "));
@@ -34,7 +35,7 @@ export function HoldToTalk() {
     timers.current = [];
   }
   const later = (ms: number, action: () => void) => timers.current.push(window.setTimeout(action, ms));
-  useEffect(() => clear, []);
+  useEffect(() => () => { clear(); sound.hum(false); }, []);
 
   // Each word flies from where it was heard to its place in the headline.
   useLayoutEffect(() => {
@@ -54,21 +55,26 @@ export function HoldToTalk() {
     });
   }, [typed]);
 
-  function press() {
+  // Timed by the events themselves, so that a busy moment cannot turn a tap into a hold.
+  function press(at = performance.now()) {
     if (holding.current || phase === "transcribing") return;
     clear();
     holding.current = true;
-    startedAt.current = performance.now();
+    startedAt.current = at;
     setHeard(0);
     setPhase("listening");
+    sound.down();
+    sound.hum(true);
     sentence.forEach((_, i) => later((i + 1) * WORD_MS, () => setHeard(i + 1)));
   }
 
-  function release() {
+  function release(at = performance.now()) {
     if (!holding.current) return;
     holding.current = false;
     clear();
-    const time = performance.now() - startedAt.current;
+    sound.hum(false);
+    sound.up();
+    const time = at - startedAt.current;
     const count = Math.min(sentence.length, Math.floor(time / WORD_MS));
     if (time < TAP_MS || count === 0) {
       setPhase("tapped");
@@ -80,6 +86,7 @@ export function HoldToTalk() {
     later(450, () => {
       from.current = [...said.current!.querySelectorAll("[data-heard]")].map((word) => word.getBoundingClientRect());
       setTyped(sentence.slice(0, count));
+      sound.words(count);
       setTurn((n) => n + 1);
       setPhase("idle");
     });
@@ -116,22 +123,24 @@ export function HoldToTalk() {
           onPointerDown={(event) => {
             if (event.button !== 0) return;
             event.currentTarget.setPointerCapture(event.pointerId);
-            press();
+            press(event.timeStamp);
           }}
-          onPointerUp={release}
-          onPointerCancel={release}
+          onPointerEnter={sound.prepare}
+          onFocus={sound.prepare}
+          onPointerUp={(event) => release(event.timeStamp)}
+          onPointerCancel={(event) => release(event.timeStamp)}
           onContextMenu={(event) => event.preventDefault()}
           onKeyDown={(event) => {
             if (event.key !== " " && event.key !== "Enter") return;
             event.preventDefault();
-            if (!event.repeat) press();
+            if (!event.repeat) press(event.timeStamp);
           }}
           onKeyUp={(event) => {
             if (event.key !== " " && event.key !== "Enter") return;
             event.preventDefault();
-            release();
+            release(event.timeStamp);
           }}
-          onBlur={release}
+          onBlur={() => release()}
           onClick={(event) => {
             // Screen readers click without holding, so play the whole sentence for them.
             if (event.detail !== 0 || holding.current) return;
