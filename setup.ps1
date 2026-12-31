@@ -1,4 +1,5 @@
-# Sets up TinyFlow on Windows: installs what is missing (after asking), downloads the speech model, builds.
+# Sets up TinyFlow on Windows: installs what is missing (after asking), downloads the speech model, builds,
+# and adds TinyFlow to the Start menu.
 #   powershell -ExecutionPolicy Bypass -File setup.ps1         ask before installing anything
 #   powershell -ExecutionPolicy Bypass -File setup.ps1 -Yes    install without asking
 param([switch]$Yes)
@@ -108,10 +109,17 @@ if (-not (Test-Rust)) {
 Get-TinyAsr
 Invoke-Checked cargo build --release --locked --manifest-path desktop/Cargo.toml
 if (Get-Process tinyflow -ErrorAction SilentlyContinue) { Stop-Setup 'TinyFlow is running. Close it, then run setup again' }
-New-Item -ItemType Directory -Force build/tinyflow/models | Out-Null
-Copy-Item desktop/target/release/tinyflow.exe build/tinyflow/
-Copy-Item Vendor/Models/* build/tinyflow/models/
-Copy-Item Vendor/TinyASR-LICENSE build/tinyflow/
+$app = "$env:LOCALAPPDATA\Programs\TinyFlow"
+New-Item -ItemType Directory -Force "$app\models" | Out-Null
+Copy-Item desktop/target/release/tinyflow.exe $app
+Copy-Item Vendor/Models/* "$app\models"
+Copy-Item Vendor/TinyASR-LICENSE $app
+$shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Programs'))\TinyFlow.lnk")
+$shortcut.TargetPath = "$app\tinyflow.exe"
+$shortcut.Arguments = '--window'
+$shortcut.WorkingDirectory = $app
+$shortcut.Description = 'Voice typing: hold a key, talk, let go'
+$shortcut.Save()
 
 Write-Host ''
-Write-Host 'Ready. Start it with:  build\tinyflow\tinyflow.exe'
+Write-Host 'Ready. Open TinyFlow from the Start menu.'

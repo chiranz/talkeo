@@ -1,6 +1,6 @@
 #!/bin/bash
 # Holds the real key, plays speech into the default microphone, and checks what lands in a terminal.
-# For test machines: run it under xvfb-run, with xdotool, xterm, xclip and PulseAudio installed.
+# For test machines: run it under xvfb-run, with xdotool, xterm, xclip, desktop-file-utils and PulseAudio installed.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 out=$(mktemp -d)
@@ -34,9 +34,13 @@ touch "$out/typed"
 xterm -e bash -c "stty -icanon -echo; exec cat > '$out/typed'" &
 window=$(xdotool search --sync --onlyvisible --class xterm | head -1)
 xdotool windowfocus --sync "$window"
-build/tinyflow/tinyflow >"$out/log" 2>&1 &
+entry=${XDG_DATA_HOME:-$HOME/.local/share}/applications/tinyflow.desktop
+desktop-file-validate "$entry"
+# The command behind the icon in the app menu.
+eval "$(sed -n 's/^Exec=//p' "$entry")" >"$out/log" 2>&1 &
 wait_for "TinyFlow to start" 30 count_is log "is running" 1
 sleep 1
+if second=$(~/.local/bin/tinyflow 2>&1) || [[ "$second" != *"already running"* ]]; then echo "a second copy started: $second"; exit 1; fi
 printf 'old clipboard' | xclip -selection clipboard
 
 for round in 1 2; do

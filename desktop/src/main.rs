@@ -25,7 +25,8 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let result = match args[..] {
-        [] => run(),
+        // The app menus start it with --window, which only matters for errors, below.
+        [] | ["--window"] => run(),
         ["--key", name] => config::save_key(name).and_then(|()| run()),
         ["transcribe", file] => transcribe(file),
         _ => {
@@ -35,6 +36,11 @@ fn main() {
     };
     if let Err(error) = result {
         eprintln!("tinyflow: {error}");
+        if args == ["--window"] {
+            // Otherwise the window closes before the error can be read.
+            println!("Press Enter to close.");
+            let _ = std::io::stdin().read_line(&mut String::new());
+        }
         std::process::exit(1);
     }
 }

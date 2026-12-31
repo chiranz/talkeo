@@ -16,15 +16,17 @@ You need an Apple Silicon Mac (M1 or newer) with macOS 14 or later.
 git clone https://github.com/chiranz/tiny-flow ~/tiny-flow
 cd ~/tiny-flow
 ./setup.sh
-open build/TinyFlow.app
+open -a TinyFlow
 ```
+
+TinyFlow is now in your Applications, so you can also open it from Spotlight.
 
 **2. Allow the microphone.** Click **Allow** next to Microphone in the TinyFlow window.
 
 **3. Let TinyFlow see the key and paste.** On macOS 27.3 or later:
 
 1. Open **System Settings > Privacy & Security > System & App Protection Override**.
-2. Click **+**, press **Cmd + Shift + G**, paste `~/tiny-flow/build/TinyFlow.app` and add it.
+2. Click **+** and choose **TinyFlow** in Applications.
 3. Choose **Override System Protections** (it may say **Bypass**), not **Choose Apps**.
 4. Check that the line under TinyFlow says **Control your entire Mac and all apps**.
 
@@ -42,8 +44,9 @@ Install [git](https://git-scm.com/downloads), then paste this into PowerShell:
 git clone https://github.com/chiranz/tiny-flow tiny-flow
 cd tiny-flow
 powershell -ExecutionPolicy Bypass -File setup.ps1
-build\tinyflow\tinyflow.exe
 ```
+
+Then open **TinyFlow** from the Start menu. It runs in a small window: keep it open while you use TinyFlow.
 
 ### Linux
 
@@ -51,10 +54,9 @@ build\tinyflow\tinyflow.exe
 git clone https://github.com/chiranz/tiny-flow tiny-flow
 cd tiny-flow
 ./setup.sh
-build/tinyflow/tinyflow
 ```
 
-If setup tells you to log out and in again, do that before starting TinyFlow.
+Then open **TinyFlow** from your apps. It runs in a terminal window: keep it open while you use TinyFlow. If setup tells you to log out and in again, do that first.
 
 ## Use
 
@@ -64,7 +66,7 @@ If setup tells you to log out and in again, do that before starting TinyFlow.
 | Talk without holding, press again to insert | Double-tap Fn | Double-tap Right Ctrl |
 | Cancel | Esc | Esc |
 | Paste the last text again | Ctrl + Cmd + V | – |
-| Use another key | TinyFlow window | Start it with `--key f8` (or `f9`, `scroll-lock`) |
+| Use another key | TinyFlow window | [Run one command](docs/troubleshooting.md#use-another-key-on-windows-or-linux) |
 
 On Windows and Linux, do not dictate into password fields: TinyFlow cannot recognise them there.
 

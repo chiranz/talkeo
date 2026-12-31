@@ -14,7 +14,7 @@ TypeScript
 next js => Next.js
 ";
 
-fn folder() -> Result<PathBuf> {
+pub fn folder() -> Result<PathBuf> {
     let base = if cfg!(windows) {
         env::var_os("APPDATA").map(PathBuf::from)
     } else {

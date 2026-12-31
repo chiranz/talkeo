@@ -25,11 +25,15 @@ function Get-ListeningCount { [regex]::Matches((Read-Log), 'listening').Count }
 
 $window = Start-Process powershell -PassThru -ArgumentList '-STA', '-ExecutionPolicy', 'Bypass', '-File', "$PSScriptRoot\window.ps1", $typed
 $app = $null
+# The program behind the Start menu entry.
+$shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Programs'))\TinyFlow.lnk")
 try {
     Wait-For 'the text box' 30 { Test-Path $typed }
-    $app = Start-Process build\tinyflow\tinyflow.exe -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errors
+    $app = Start-Process $shortcut.TargetPath $shortcut.Arguments -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errors
     Wait-For 'TinyFlow to start' 30 { (Read-Log) -match 'is running' }
     Start-Sleep 1
+    $second = Start-Process $shortcut.TargetPath -PassThru -Wait -WindowStyle Hidden -RedirectStandardError "$out\second.txt"
+    if ($second.ExitCode -ne 1 -or (Get-Content "$out\second.txt" -Raw) -notmatch 'already running') { throw 'a second copy started' }
     Set-Clipboard 'old clipboard'
 
     foreach ($round in 1, 2) {

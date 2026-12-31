@@ -58,7 +58,33 @@ struct App {
     continues: bool,
 }
 
+/// Held while running, because two copies would insert everything twice. The system lets go of it even after a crash.
+#[cfg(windows)]
+fn claim_only_copy() -> Result<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const SHARING_VIOLATION: i32 = 32;
+    let path = config::folder()?.join("running.lock");
+    match std::fs::OpenOptions::new().write(true).create(true).truncate(true).share_mode(0).open(path) {
+        Err(error) if error.raw_os_error() == Some(SHARING_VIOLATION) => Err("TinyFlow is already running".into()),
+        result => Ok(result?),
+    }
+}
+
+/// Held while running, because two copies would insert everything twice. The system lets go of it even after a crash.
+#[cfg(target_os = "linux")]
+fn claim_only_copy() -> Result<std::os::unix::net::UnixListener> {
+    use std::os::linux::net::SocketAddrExt;
+    use std::os::unix::{fs::MetadataExt, net};
+    let user = std::fs::metadata(config::folder()?)?.uid();
+    let name = net::SocketAddr::from_abstract_name(format!("tinyflow-{user}"))?;
+    match net::UnixListener::bind_addr(&name) {
+        Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => Err("TinyFlow is already running".into()),
+        result => Ok(result?),
+    }
+}
+
 pub fn run() -> Result<()> {
+    let _only_copy = claim_only_copy()?;
     let key = config::key()?;
     let models = speech::load_models()?;
     let (sender, messages) = mpsc::channel();

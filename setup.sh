@@ -1,5 +1,6 @@
 #!/bin/bash
-# Sets up TinyFlow on macOS or Linux: installs what is missing (after asking), downloads the speech model, builds.
+# Sets up TinyFlow on macOS or Linux: installs what is missing (after asking), downloads the speech model, builds,
+# and adds TinyFlow to your apps.
 #   ./setup.sh          ask before installing anything
 #   ./setup.sh --yes    install without asking
 set -euo pipefail
@@ -44,8 +45,19 @@ setup_mac() {
   xcode-select -p >/dev/null 2>&1 || stop "Apple's command line tools are missing. Run: xcode-select --install   then run setup again"
   ensure_rust
   scripts/build.sh
+  local folder=/Applications
+  [ -w "$folder" ] || folder=~/Applications # not an administrator
+  local app=$folder/TinyFlow.app
+  if [ -e "$app" ] && [ "$(defaults read "$app/Contents/Info.plist" CFBundleIdentifier 2>/dev/null)" != local.tinyflow ]; then
+    stop "$app is a different app. Move it away, then run setup again"
+  fi
+  mkdir -p "$folder"
+  rm -rf "$app"
+  # Moved, not copied, so that Spotlight finds only one.
+  mv build/TinyFlow.app "$app"
   echo
-  echo "Ready. Start it with:  open build/TinyFlow.app"
+  if pgrep -xq TinyFlow; then echo "TinyFlow is still running the old version: quit it from its menu bar icon first."; fi
+  echo "Ready. TinyFlow is in $folder. Open it from Spotlight, or with:  open '$app'"
 }
 
 install_linux_packages() {
@@ -103,16 +115,30 @@ setup_linux() {
   ensure_rust
   fetch_tinyasr
   run_cargo build --release --locked --manifest-path desktop/Cargo.toml
-  mkdir -p build/tinyflow/models
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  local app=$data/tinyflow
+  mkdir -p "$app/models" "$data/applications" ~/.local/bin
   # Replaced rather than overwritten, which fails while TinyFlow is running.
-  rm -f build/tinyflow/tinyflow
-  cp desktop/target/release/tinyflow build/tinyflow/
-  cp Vendor/Models/* build/tinyflow/models/
-  cp Vendor/TinyASR-LICENSE build/tinyflow/
+  rm -f "$app/tinyflow"
+  cp desktop/target/release/tinyflow "$app/"
+  cp Vendor/Models/* "$app/models/"
+  cp Vendor/TinyASR-LICENSE "$app/"
+  ln -sf "$app/tinyflow" ~/.local/bin/tinyflow
+  cat > "$data/applications/tinyflow.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=TinyFlow
+Comment=Voice typing: hold a key, talk, let go
+Exec="$app/tinyflow" --window
+Icon=audio-input-microphone
+Terminal=true
+Categories=Utility;
+EOF
   if $WAYLAND; then allow_wayland_keys; fi
   echo
   if $RELOGIN; then echo "Log out and in again first, so that the new permission counts."; fi
-  echo "Ready. Start it with:  build/tinyflow/tinyflow"
+  if pgrep -x tinyflow >/dev/null; then echo "TinyFlow is still running the old version: close it first."; fi
+  echo "Ready. Open TinyFlow from your apps, or with:  ~/.local/bin/tinyflow"
 }
 
 case "$(uname -s)" in

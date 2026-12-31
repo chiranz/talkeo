@@ -11,3 +11,18 @@
 **Linux: why setup asks about the `input` group.** Wayland does not let apps see each other's keys, so TinyFlow reads the keyboard through this group. Every program you run could then read what you type, as is always the case on X11. Setup shows how to undo it.
 
 **Password fields.** The Mac app does not type into them. The Windows and Linux version cannot tell, so do not dictate there.
+
+## Use another key on Windows or Linux
+
+Close TinyFlow, then run this once. The choices are `right-ctrl`, `f8`, `f9` and `scroll-lock`, and TinyFlow remembers yours.
+
+- Windows, in PowerShell: `& "$env:LOCALAPPDATA\Programs\TinyFlow\tinyflow.exe" --key f8`
+- Linux: `~/.local/bin/tinyflow --key f8`
+
+## Remove TinyFlow
+
+Quit it, then delete:
+
+- Mac: TinyFlow in Applications.
+- Windows: the folder `%LOCALAPPDATA%\Programs\TinyFlow` and TinyFlow in the Start menu.
+- Linux: `~/.local/share/tinyflow`, `~/.local/share/applications/tinyflow.desktop` and `~/.local/bin/tinyflow`.
