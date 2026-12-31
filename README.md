@@ -76,6 +76,19 @@ On Windows and Linux, do not dictate into password fields: Talkeo cannot recogni
 
 Talkeo also learns from it: choose **Fix a Word…** in a dictation's ⋯ menu, correct the text, and it offers to remember the word. What it learned is in the dictionary, where you can remove it.
 
+## Roadmap
+
+Ready-made downloads, automatic updates and a website are planned, for the Mac first. The [roadmap](ROADMAP.md) has the steps. The plans behind them:
+
+- [Monorepo migration](docs/plan/monorepo-migration.md)
+- [Permissions and onboarding](docs/plan/permissions-onboarding.md)
+- [macOS distribution](docs/plan/distribution-macos.md)
+- [Windows distribution](docs/plan/distribution-windows.md)
+- [Linux distribution](docs/plan/distribution-linux.md)
+- [Release CI](docs/plan/release-ci.md)
+- [Website](docs/plan/website.md)
+- [Domain](docs/plan/domain.md)
+
 ## More
 
 - [If something is wrong](docs/troubleshooting.md)
