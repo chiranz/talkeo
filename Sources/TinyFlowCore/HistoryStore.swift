@@ -4,7 +4,7 @@ import AVFoundation
 public struct HistoryEntry: Codable, Identifiable, Equatable, Sendable {
     public let id: UUID
     public let time: Date
-    public let text: String
+    public internal(set) var text: String
     /// Name of the recording, in the same folder.
     public internal(set) var audio: String?
     /// Loudness over time, from 0 to 1, for drawing the recording.
@@ -80,13 +80,19 @@ public final class HistoryStore: @unchecked Sendable {
         return entry
     }
 
+    public func change(_ entry: HistoryEntry, to text: String) throws -> HistoryEntry {
+        var changed = entry
+        changed.text = text
+        let line = String(decoding: try encoder.encode(changed), as: UTF8.self)
+        try write(lines(of: entry.day).map { self.entry(from: $0, day: entry.day)?.id == entry.id ? line : $0 }, day: entry.day)
+        return changed
+    }
+
     public func delete(_ entry: HistoryEntry) throws {
         let all = lines(of: entry.day)
         let kept = all.filter { self.entry(from: $0, day: entry.day)?.id != entry.id }
         if kept.contains(where: { self.entry(from: $0, day: entry.day) != nil }) {
-            let url = list(of: entry.day)
-            try Data((kept.joined(separator: "\n") + "\n").utf8).write(to: url, options: .atomic)
-            try protect(url)
+            try write(kept, day: entry.day)
             if let audio = audioURL(of: entry) { try files.removeItem(at: audio) }
         } else if !all.isEmpty {
             try files.removeItem(at: root.appendingPathComponent(entry.day))
@@ -131,6 +137,12 @@ public final class HistoryStore: @unchecked Sendable {
         guard var entry = try? decoder.decode(HistoryEntry.self, from: Data(line.utf8)) else { return nil }
         entry.day = day
         return entry
+    }
+
+    private func write(_ lines: [String], day: String) throws {
+        let url = list(of: day)
+        try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: url, options: .atomic)
+        try protect(url)
     }
 
     private func append(_ line: Data, to url: URL) throws {

@@ -78,6 +78,17 @@ final class HistoryTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), [])
     }
 
+    func testChangingOneEntry() throws {
+        let one = try store.add("the postguzz table", samples: [Int16](repeating: 0, count: 16_000), levels: [1])
+        try _ = store.add("two", at: one.time.addingTimeInterval(-1))
+        let changed = try store.change(one, to: "the Postgres table")
+        let loaded = HistoryStore(root: root).load()
+        XCTAssertEqual(loaded.map(\.text), ["the Postgres table", "two"])
+        XCTAssertEqual(loaded[0].id, one.id)
+        XCTAssertEqual(loaded[0].audio, one.audio)
+        XCTAssertEqual(changed.text, "the Postgres table")
+    }
+
     func testHalfWrittenLineLosesOnlyItself() throws {
         let entry = try store.add("before")
         let list = root.appendingPathComponent(entry.day).appendingPathComponent("entries.jsonl")

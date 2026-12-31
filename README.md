@@ -74,6 +74,8 @@ On Windows and Linux, do not dictate into password fields: TinyFlow cannot recog
 
 **History (Mac).** Turn it on in the TinyFlow window to find earlier dictations: click one to copy it. You can also keep the audio and listen again. It is off until you turn it on, stays on your Mac, and is deleted after 30 days.
 
+TinyFlow also learns from it: choose **Fix a Word…** in a dictation's ⋯ menu, correct the text, and it offers to remember the word. What it learned is in the dictionary, where you can remove it.
+
 ## More
 
 - [If something is wrong](docs/troubleshooting.md)

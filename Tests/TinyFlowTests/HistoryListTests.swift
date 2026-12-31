@@ -77,6 +77,14 @@ final class HistoryListTests: XCTestCase {
         XCTAssertEqual(onDisk, ["new", "old"])
     }
 
+    func testChangedTextShowsAndIsSaved() async throws {
+        let history = try await open("a", "postguzz")
+        history.change(history.entries[1], to: "Postgres")
+        try await settle(history)
+        XCTAssertEqual(history.entries.map(\.text), ["a", "Postgres"])
+        XCTAssertEqual(onDisk, ["a", "Postgres"])
+    }
+
     func testDeleteAll() async throws {
         let history = try await open("a", "b")
         history.delete(history.entries[0])

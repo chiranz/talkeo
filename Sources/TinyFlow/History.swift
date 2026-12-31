@@ -60,6 +60,13 @@ final class History: NSObject, ObservableObject {
         run { try $0.add(text, samples: samples, levels: levels, at: time) } then: { self.entries.insert($0, at: 0) }
     }
 
+    func change(_ entry: HistoryEntry, to text: String) {
+        problem = nil
+        run { try $0.change(entry, to: text) } then: { changed in
+            if let index = self.entries.firstIndex(where: { $0.id == changed.id }) { self.entries[index] = changed }
+        }
+    }
+
     func copy(_ entry: HistoryEntry) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(entry.text, forType: .string)
