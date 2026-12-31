@@ -29,9 +29,11 @@ fetch_tinyasr() {
   rm -rf "$work"
 }
 
-# TinyASR needs Rust 1.85 or newer.
+# What TinyASR needs: more on Intel and AMD processors, where it uses newer instructions.
+case "$(uname -m)" in arm64 | aarch64) RUST_MINOR=85 ;; *) RUST_MINOR=89 ;; esac
+
 rust_is_new_enough() {
-  "$@" --version 2>/dev/null | awk '{split($2,v,"."); ok=(v[1]>1 || v[2]>=85)} END {exit !ok}'
+  "$@" --version 2>/dev/null | awk -v minor="$RUST_MINOR" '{split($2,v,"."); ok=(v[1]>1 || v[2]>=minor)} END {exit !ok}'
 }
 
 # Runs cargo; an older default toolchain falls back to nightly.

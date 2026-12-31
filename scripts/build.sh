@@ -2,7 +2,8 @@
 # Builds build/TinyFlow.app. Signs with the "TinyFlow Local" certificate if you have one, otherwise ad-hoc.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[ -d Vendor/CTinyASR.xcframework ] || scripts/build-engine.sh
+# Also after an update that needs another version of the engine.
+[ "$(cat Vendor/CTinyASR.xcframework/COMMIT 2>/dev/null)" = "$(tr -d '[:space:]' < scripts/tinyasr-commit.txt)" ] || scripts/build-engine.sh
 swift build -c release --product TinyFlow
 APP=build/TinyFlow.app
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Models"

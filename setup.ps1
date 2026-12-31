@@ -45,10 +45,13 @@ function Test-BuildTools {
         -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 Microsoft.VisualStudio.Component.VC.Tools.ARM64)
 }
 
+# What TinyASR needs: more on Intel and AMD processors, where it uses newer instructions.
+$RustMinor = if ("$env:PROCESSOR_ARCHITECTURE$env:PROCESSOR_ARCHITEW6432" -match 'ARM64') { 85 } else { 89 }
+
 function Test-Rust {
     if (-not (Test-Command cargo)) { return $false }
     if ("$(cargo --version)" -notmatch '^cargo (\d+)\.(\d+)') { return $false }
-    [int]$Matches[1] -gt 1 -or [int]$Matches[2] -ge 85
+    [int]$Matches[1] -gt 1 -or [int]$Matches[2] -ge $RustMinor
 }
 
 function Expand-GzipFile($From, $To) {
@@ -97,7 +100,7 @@ if (-not (Test-BuildTools)) {
 }
 if (-not (Test-Rust)) {
     if (Test-Command rustup) {
-        Confirm-Step 'Rust 1.85 or newer is needed. This runs: rustup update stable, and makes stable the default.'
+        Confirm-Step "Rust 1.$RustMinor or newer is needed. This runs: rustup update stable, and makes stable the default."
         Invoke-Checked rustup update stable
         Invoke-Checked rustup default stable
     } else {
@@ -107,7 +110,8 @@ if (-not (Test-Rust)) {
 }
 
 Get-TinyAsr
-Invoke-Checked cargo build --release --locked --manifest-path desktop/Cargo.toml
+# The folder is named, because the user's cargo settings can point elsewhere.
+Invoke-Checked cargo build --release --locked --manifest-path desktop/Cargo.toml --target-dir desktop/target
 if (Get-Process tinyflow -ErrorAction SilentlyContinue) { Stop-Setup 'TinyFlow is running. Close it, then run setup again' }
 $app = "$env:LOCALAPPDATA\Programs\TinyFlow"
 New-Item -ItemType Directory -Force "$app\models" | Out-Null

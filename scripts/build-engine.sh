@@ -16,3 +16,5 @@ cp "$WORK/target/aarch64-apple-darwin/release/libtinyasr.a" "$FRAMEWORK/macos-ar
 cp Vendor/tinyasr/include/*.h "$FRAMEWORK/macos-arm64/Headers/"
 printf 'module CTinyASR {\n  header "tinyasr.h"\n  export *\n}\n' > "$FRAMEWORK/macos-arm64/Headers/module.modulemap"
 cp Resources/CTinyASR-Info.plist "$FRAMEWORK/Info.plist"
+# Written last, so that an interrupted build starts over.
+cp Vendor/tinyasr/COMMIT "$FRAMEWORK/COMMIT"

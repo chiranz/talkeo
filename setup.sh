@@ -28,7 +28,7 @@ ensure_rust() {
   [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
   if rust_is_new_enough cargo || rust_is_new_enough cargo +nightly; then return; fi
   if command -v rustup >/dev/null; then
-    confirm "Rust 1.85 or newer is needed. This runs: rustup update stable, and makes stable the default."
+    confirm "Rust 1.$RUST_MINOR or newer is needed. This runs: rustup update stable, and makes stable the default."
     rustup update stable
     rustup default stable
   else
@@ -36,7 +36,7 @@ ensure_rust() {
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
     . "$HOME/.cargo/env"
   fi
-  rust_is_new_enough cargo || stop "Rust is still older than 1.85. If your system's package manager installed it, remove that one and run setup again"
+  rust_is_new_enough cargo || stop "Rust is still older than 1.$RUST_MINOR. If your system's package manager installed it, remove that one and run setup again"
 }
 
 setup_mac() {
@@ -52,9 +52,17 @@ setup_mac() {
     stop "$app is a different app. Move it away, then run setup again"
   fi
   mkdir -p "$folder"
-  rm -rf "$app"
+  # The old one goes last, so that there is always one that works.
+  local old
+  old=$(mktemp -d "$folder/.tinyflow-old.XXXXXX")
+  if [ -e "$app" ]; then mv "$app" "$old/"; fi
   # Moved, not copied, so that Spotlight finds only one.
-  mv build/TinyFlow.app "$app"
+  if ! mv build/TinyFlow.app "$app"; then
+    if [ -e "$old/TinyFlow.app" ]; then rm -rf "$app"; mv "$old/TinyFlow.app" "$app"; fi
+    rm -rf "$old"
+    stop "could not put TinyFlow in $folder"
+  fi
+  rm -rf "$old"
   # macOS would notice by itself, but later, and could show an old icon until then.
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app" || true
   echo
@@ -93,7 +101,11 @@ install_linux_packages() {
 allow_wayland_keys() {
   local rule=/etc/udev/rules.d/70-tinyflow.rules user
   user=$(id -un)
-  if [ -e "$rule" ] && id -nG "$user" | grep -qw input; then return; fi
+  if [ -e "$rule" ] && id -nG "$user" | grep -qw input; then
+    # Without a name, id tells what this session may do, which changes only at the next login.
+    id -nG | grep -qw input || RELOGIN=true
+    return
+  fi
   confirm "
 You are using Wayland, where TinyFlow needs permission to read the keyboard and to press the paste keys.
 This runs as root:
@@ -116,7 +128,8 @@ setup_linux() {
   install_linux_packages
   ensure_rust
   fetch_tinyasr
-  run_cargo build --release --locked --manifest-path desktop/Cargo.toml
+  # The folder is named, because the user's cargo settings can point elsewhere.
+  run_cargo build --release --locked --manifest-path desktop/Cargo.toml --target-dir desktop/target
   local data=${XDG_DATA_HOME:-$HOME/.local/share}
   local app=$data/tinyflow
   mkdir -p "$app/models" "$data/applications" ~/.local/bin

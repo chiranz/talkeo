@@ -8,7 +8,7 @@
 
 **"No sound from the microphone".** Check that the right input is chosen in the system's sound settings and is not muted. On Windows, also check Settings > Privacy & security > Microphone > Let desktop apps access your microphone.
 
-**Linux: why setup asks about the `input` group.** Wayland does not let apps see each other's keys, so TinyFlow reads the keyboard through this group. Every program you run could then read what you type, as is always the case on X11. Setup shows how to undo it.
+**Linux: why setup asks about the `input` group.** Wayland does not let apps see each other's keys, so TinyFlow reads the keyboard through this group. Every program you run could then read what you type, as is always the case on X11. How to undo it is under [Remove TinyFlow](#remove-tinyflow).
 
 **Password fields.** The Mac app does not type into them. The Windows and Linux version cannot tell, so do not dictate there.
 
@@ -29,6 +29,7 @@ Close TinyFlow, then run this once. The choices are `right-ctrl`, `f8`, `f9` and
 
 Quit it, then delete:
 
-- Mac: TinyFlow in Applications, and `~/Library/Application Support/TinyFlow` if you kept a history.
-- Windows: the folder `%LOCALAPPDATA%\Programs\TinyFlow` and TinyFlow in the Start menu.
-- Linux: `~/.local/share/tinyflow`, `~/.local/share/applications/tinyflow.desktop` and `~/.local/bin/tinyflow`.
+- Mac: TinyFlow in Applications, and `~/Library/Application Support/TinyFlow` if you kept a history. For the dictionary and settings, run `defaults delete local.tinyflow`. Also remove TinyFlow from the list in Privacy & Security.
+- Windows: the folder `%LOCALAPPDATA%\Programs\TinyFlow` and TinyFlow in the Start menu. The dictionary and settings are in `%APPDATA%\tinyflow`.
+- Linux: `~/.local/share/tinyflow`, `~/.local/share/applications/tinyflow.desktop` and `~/.local/bin/tinyflow`. The dictionary and settings are in `~/.config/tinyflow`.
+- Linux with Wayland: also take back the permission to read the keyboard, unless something else needs it: `sudo gpasswd -d $USER input; sudo rm /etc/udev/rules.d/70-tinyflow.rules /etc/modules-load.d/tinyflow.conf`
