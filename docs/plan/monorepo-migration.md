@@ -99,8 +99,8 @@ A fresh clone is the simplest way to continue afterwards. In an old clone, the i
 
 ## Pull request 2: make room for the website
 
-- [ ] Add `apps/web`. See [Website](website.md).
-- [ ] Add `node_modules/`, `.vercel/`, `.astro/` and `dist/` to `.gitignore`.
+- [x] Add `apps/web`. See [Website](website.md).
+- [ ] Add `node_modules/`, `.vercel/`, `.next/` and `out/` to `.gitignore`.
 - [ ] In `ci.yml`, skip the app tests when only the website or the docs changed, with `paths-ignore: ['apps/web/**', 'docs/**', '*.md']`. Add `branches: ['**']` to `push`, so that a release tag does not start the same tests twice.
 - [ ] Add the website job in **its own file**, `.github/workflows/web.yml`, started by `paths: ['apps/web/**', '.github/workflows/web.yml']`. Inside `ci.yml` it would never run for website changes, because `paths-ignore` skips that whole workflow. The job runs `pnpm install --frozen-lockfile && pnpm build` in `apps/web`. Vercel previews of outside contributions need approval, so CI has to build the site too.
 

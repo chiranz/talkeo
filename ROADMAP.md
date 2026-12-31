@@ -2,7 +2,7 @@
 
 How Talkeo gets from "build it yourself" to signed downloads for Mac, Windows and Linux, a website and automatic updates. It is written so that a coding agent can take one task at a time.
 
-**Status, 31 December 2026:** this is a plan. No release, installer, signature, website or updater exists yet. Prices, limits and other companies' rules were checked on that date and can change.
+**Status, 31 December 2026:** this is a plan. No release, installer, signature or updater exists yet. A first website is in `apps/web`, not online. Prices, limits and other companies' rules were checked on that date and can change.
 
 ## The plan in short
 
@@ -60,9 +60,9 @@ Can run beside milestones 1 and 2. Names and identities are hard to change after
 
 **Owner**
 
-- [ ] Search for trademarks and decide whether to keep the name "Talkeo". See [Check the name first](docs/plan/domain.md#check-the-name-first).
-- [ ] Buy the domain. Recommended, not settled: `gettalkeo.com`. See [Domain](docs/plan/domain.md).
-- [ ] Fix the permanent bundle ID on that domain, for example `com.gettalkeo.app`.
+- [ ] Search for trademarks. The name stays "Talkeo", decided on 31 December 2026, unless the search finds a conflict. See [Check the name first](docs/plan/domain.md#check-the-name-first).
+- [x] Choose the domain: `talkeo.chiranjibi.me`. See [Domain](docs/plan/domain.md).
+- [ ] Fix the permanent bundle ID on that domain, for example `me.chiranjibi.talkeo`.
 - [ ] Choose an individual or organization account and enrol in the [Apple Developer Program](https://developer.apple.com/programs/enroll/).
 - [ ] Turn on two-step login for GitHub, Vercel and the domain registrar.
 - [ ] Decide whether Talkeo stays free. This decides whether the free Vercel plan is allowed. See [Limits of the free plan](docs/plan/website.md#limits-of-the-free-plan).
@@ -179,7 +179,7 @@ Decides how copy mode works. Do not build the first-run window before this is do
 **Owner**
 
 - [ ] Create the Vercel project from `apps/web` and connect the domain.
-- [ ] Record a real 15-second dictation for the home page.
+- [ ] Record a real dictation for the home page.
 - [ ] Run the private beta, publish quietly, ship one real update, then post in public. See [Launch](docs/plan/website.md#launch).
 - [ ] Create the Homebrew tap.
 
@@ -260,7 +260,7 @@ About 1–3 days each.
 | Question | Suggested answer |
 |---|---|
 | Is "Talkeo" safe to use? Other voice products have the name | Search for trademarks before buying anything |
-| Which domain and bundle ID? | `gettalkeo.com` and `com.gettalkeo.app` |
+| Which domain and bundle ID? | `talkeo.chiranjibi.me` and `me.chiranjibi.talkeo` |
 | Individual or organization Apple account? | Individual is simpler, but shows a legal name to users |
 | Which choice is preselected, paste or copy? | Paste, if the prototype shows no surprise |
 | Is Fn the right default key on the Mac? | Yes. Offer another when it conflicts |

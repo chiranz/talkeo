@@ -4,7 +4,9 @@
 
 **Goal:** a small, fast site that explains Talkeo, offers the right download and is honest about permissions.
 
-**Not built yet.** It goes into `apps/web`, after the [monorepo move](monorepo-migration.md).
+**First version built, not online yet.** One page in `apps/web`, for installing from source. It does not need the [monorepo move](monorepo-migration.md). The download, privacy and licences pages come with the first signed release.
+
+Preview it with `pnpm install && pnpm dev` in `apps/web`. The recording goes in `apps/web/public/demo.mp4`, with `demo.jpg` as its still. Until then, the page leaves that section out.
 
 ## Decisions
 
@@ -12,8 +14,8 @@
 |---|---|
 | Host | **Vercel.** It gives each pull request a preview, and can undo a bad deployment quickly. No blocker was found |
 | Installers | **GitHub Releases, never Vercel.** Files up to [2 GiB, no bandwidth limit](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases). Fallback: Cloudflare R2 |
-| Framework | [Astro](https://astro.build/), static output. It must work without JavaScript |
-| Domain | Connected in Vercel. **Not settled.** `gettalkeo.com` is recommended |
+| Framework | [Next.js](https://nextjs.org/) with `output: "export"`, so the result is plain files. Everything except the demo must work without JavaScript |
+| Domain | `talkeo.chiranjibi.me`, connected in Vercel. See [Domain](domain.md) |
 
 ## Pages
 

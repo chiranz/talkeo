@@ -2,13 +2,13 @@
 
 [← Roadmap](../../ROADMAP.md) · Milestone 0 · See also [Website](website.md)
 
-**Status: not settled.** Recommended: buy **`gettalkeo.com`**, about $11–12 a year, once the name check is clear.
+**Status:** the website uses **`talkeo.chiranjibi.me`**, which costs nothing extra. The bundle ID is still open. Buying `gettalkeo.com`, compared below, is only worth it if Talkeo outgrows the subdomain. Decide that before the first signed release.
 
 | To decide | Value |
 |---|---|
-| Domain | Open. Suggested: `gettalkeo.com` |
-| Bundle ID | Open. Suggested: `com.gettalkeo.app` |
-| Update feeds | `updates.<domain>` |
+| Domain | `talkeo.chiranjibi.me` |
+| Bundle ID | Open. Suggested: `me.chiranjibi.talkeo` |
+| Update feeds | `updates.<domain>`. `<domain>` means `talkeo.chiranjibi.me` in every plan |
 
 **All of this page is owner work.** An agent only fills in the final values. The domain is needed before the first signed Mac release, because two things in it are hard to change:
 

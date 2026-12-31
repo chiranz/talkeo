@@ -15,7 +15,7 @@
 | Updates | [Sparkle 2](https://sparkle-project.org/documentation/), with the feed on the project's own domain |
 | Macs | Apple silicon, macOS 14 or later. Test on 14 or 15, on 26 and on the newest 27.x |
 | Models | Inside the app. About 40–50 MB to download (estimate), and it works offline at once |
-| Bundle ID | Permanent, on a domain the owner controls, for example `com.gettalkeo.app`. **Not settled** |
+| Bundle ID | Permanent, on a domain the owner controls, for example `me.chiranjibi.talkeo`. **Not settled** |
 | Mac App Store | No. See [below](#why-not-the-mac-app-store) |
 
 macOS 27 [does not run on Intel Macs](https://www.macrumors.com/2026/06/03/macos-27-wont-run-on-these-macs/), and the build script makes only arm64 code (`scripts/build-engine.sh:10`). Intel would add 1–2 days, plus testing for every release.
