@@ -20,6 +20,8 @@ final class Dictation: ObservableObject {
 
     var onHandsFreeFromBar: (Bool) -> Void = { _ in }
     var onNeedsPermission: () -> Void = {}
+    /// The text, and the recording if audio is kept.
+    var onInserted: (String, [Int16], [Float]) -> Void = { _, _, _ in }
 
     private let settings: Settings
     private let permissions: Permissions
@@ -56,7 +58,8 @@ final class Dictation: ObservableObject {
             return
         }
         levels = Array(repeating: 0, count: Self.barCount)
-        let recording = Recording(speech: speech, hints: settings.words.hints)
+        let recording = Recording(speech: speech, hints: settings.words.hints,
+                                  keepsAudio: settings.keepsHistory && settings.keepsAudio)
         self.recording = recording
         recording.onLevel = { [weak self, weak recording] level in
             guard let self, self.recording === recording else { return }
@@ -70,6 +73,15 @@ final class Dictation: ObservableObject {
             self.show(.message(message), for: 3)
         }
         recording.start()
+        // Checked now as well as later, because the focus can move on. In the background, because a busy app answers late.
+        recording.privacyCheck.enter()
+        DispatchQueue.global(qos: .userInitiated).async {
+            let isPrivate = Inserter.isEnteringPassword()
+            DispatchQueue.main.async {
+                recording.isPrivate = isPrivate
+                recording.privacyCheck.leave()
+            }
+        }
         show(phase)
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.maximumLength) { [weak self, weak recording] in
             guard let self, let recording, self.recording === recording else { return }
@@ -91,9 +103,21 @@ final class Dictation: ObservableObject {
                     if isCurrent { self.show(.message(recording.heardSound ? "Didn’t catch that" : "No sound from the microphone"), for: 2) }
                     return
                 }
-                self.lastText = text
+                let isProtected = Inserter.isKeyboardProtected
                 let outcome = self.inserter.insert(text)
                 if isCurrent { self.report(outcome) }
+                self.lastText = nil
+                recording.privacyCheck.notify(queue: .main) {
+                    MainActor.assumeIsolated {
+                        // What was said into a password field may be the password, so it is not remembered anywhere.
+                        if !recording.isPrivate, !isProtected, outcome != .passwordField {
+                            self.lastText = text
+                            self.onInserted(text, recording.samples, recording.levels)
+                        } else if self.settings.keepsHistory, outcome != .passwordField, self.phase == .idle {
+                            self.show(.message("Not kept, in case it is a password"), for: 3)
+                        }
+                    }
+                }
             case .failure(let error):
                 if isCurrent { self.show(.message(error.localizedDescription), for: 3) }
             }
@@ -158,7 +182,7 @@ final class SpeechWorker {
 }
 
 /// One stretch of speech: microphone on one queue, recognition on another.
-private final class Recording {
+private final class Recording: @unchecked Sendable {
     /// People let go of the key slightly before the last word ends.
     private static let tail: TimeInterval = 0.15
 
@@ -166,16 +190,24 @@ private final class Recording {
     var onFailure: @MainActor (String) -> Void = { _ in }
     /// Read on the main thread, once recognition has finished.
     private(set) var heardSound = false
+    /// Whether a password field had the focus at the start. Set on the main thread, before `privacyCheck` is done.
+    var isPrivate = false
+    let privacyCheck = DispatchGroup()
+    /// Filled only if audio is kept. Same rule for reading.
+    private(set) var samples: [Int16] = []
+    private(set) var levels: [Float] = []
 
     private let speech: SpeechWorker
     private let hints: [String]
+    private let keepsAudio: Bool
     private let microphone = Microphone()
     private var session: SpeechSession?
     private var failure: Error?
 
-    init(speech: SpeechWorker, hints: [String]) {
+    init(speech: SpeechWorker, hints: [String], keepsAudio: Bool) {
         self.speech = speech
         self.hints = hints
+        self.keepsAudio = keepsAudio
     }
 
     func start() {
@@ -197,6 +229,10 @@ private final class Recording {
         DispatchQueue.main.async { MainActor.assumeIsolated { self.onLevel(level) } }
         speech.queue.async {
             if power > 1e-8 { self.heardSound = true }
+            if self.keepsAudio {
+                self.samples += samples.map { Int16(max(-1, min(1, $0)) * 32_767) }
+                self.levels.append(level)
+            }
             self.attempt { _ = try self.session?.push(samples) }
         }
     }

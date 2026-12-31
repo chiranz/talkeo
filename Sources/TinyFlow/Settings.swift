@@ -7,6 +7,8 @@ import TinyFlowCore
 final class Settings: ObservableObject {
     @Published var hotkey: Hotkey { didSet { defaults.set(hotkey.rawValue, forKey: "hotkey") } }
     @Published var showsIdleBar: Bool { didSet { defaults.set(showsIdleBar, forKey: "showsIdleBar") } }
+    @Published var keepsHistory: Bool { didSet { defaults.set(keepsHistory, forKey: "keepsHistory") } }
+    @Published var keepsAudio: Bool { didSet { defaults.set(keepsAudio, forKey: "keepsAudio") } }
     @Published var dictionary: String {
         didSet {
             defaults.set(dictionary, forKey: "dictionary")
@@ -26,6 +28,8 @@ final class Settings: ObservableObject {
     init() {
         hotkey = defaults.string(forKey: "hotkey").flatMap(Hotkey.init) ?? .fn
         showsIdleBar = defaults.object(forKey: "showsIdleBar") as? Bool ?? true
+        keepsHistory = defaults.bool(forKey: "keepsHistory")
+        keepsAudio = defaults.bool(forKey: "keepsAudio")
         let dictionary = defaults.string(forKey: "dictionary") ?? Self.starterDictionary
         self.dictionary = dictionary
         words = WordList(parsing: dictionary)

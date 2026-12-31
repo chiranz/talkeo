@@ -9,5 +9,6 @@ let package = Package(
         .target(name: "TinyFlowCore", dependencies: ["CTinyASR"]),
         .executableTarget(name: "TinyFlow", dependencies: ["TinyFlowCore"]),
         .testTarget(name: "TinyFlowCoreTests", dependencies: ["TinyFlowCore"], resources: [.copy("Fixtures")]),
+        .testTarget(name: "TinyFlowTests", dependencies: ["TinyFlow"]),
     ]
 )

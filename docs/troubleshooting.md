@@ -12,6 +12,12 @@
 
 **Password fields.** The Mac app does not type into them. The Windows and Linux version cannot tell, so do not dictate there.
 
+## Where the Mac keeps your history
+
+In `~/Library/Application Support/TinyFlow/History`, one folder per day: `entries.jsonl` has one dictation per line, with the recordings next to it as `.m4a`. Only your account can open the files and Time Machine skips them, but they are not encrypted, so other programs you run could read them.
+
+What you say into a password field is never kept. Some websites and apps do not mark their password fields as such, and TinyFlow cannot recognise those.
+
 ## Use another key on Windows or Linux
 
 Close TinyFlow, then run this once. The choices are `right-ctrl`, `f8`, `f9` and `scroll-lock`, and TinyFlow remembers yours.
@@ -23,6 +29,6 @@ Close TinyFlow, then run this once. The choices are `right-ctrl`, `f8`, `f9` and
 
 Quit it, then delete:
 
-- Mac: TinyFlow in Applications.
+- Mac: TinyFlow in Applications, and `~/Library/Application Support/TinyFlow` if you kept a history.
 - Windows: the folder `%LOCALAPPDATA%\Programs\TinyFlow` and TinyFlow in the Start menu.
 - Linux: `~/.local/share/tinyflow`, `~/.local/share/applications/tinyflow.desktop` and `~/.local/bin/tinyflow`.

@@ -9,5 +9,5 @@
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
-<key>NSMicrophoneUsageDescription</key><string>TinyFlow listens while you hold the dictation key. Audio is turned into text on this Mac and is never saved or sent anywhere.</string>
+<key>NSMicrophoneUsageDescription</key><string>TinyFlow listens while you hold the dictation key. Audio is turned into text on this Mac and never leaves it. It is kept only if you turn that on.</string>
 </dict></plist>

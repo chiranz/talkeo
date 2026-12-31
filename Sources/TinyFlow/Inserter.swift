@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import TinyFlowCore
 
 /// Puts text where the cursor is. Pasting is the one method that works in terminals, browsers and native apps alike.
@@ -25,13 +26,13 @@ final class Inserter {
     private var lastPaste: (app: pid_t, time: TimeInterval)?
 
     func insert(_ text: String) -> Outcome {
-        let focus = focusedElement()
-        let role = focus.flatMap { attribute(kAXRoleAttribute, of: $0) as? String }
-        if let focus, attribute(kAXSubroleAttribute, of: focus) as? String == kAXSecureTextFieldSubrole {
-            return .passwordField
-        }
-        let isFinder = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder"
-        if role.map(Self.notText.contains) == true || (isFinder && role.map(Self.text.contains) != true) {
+        let focus = Self.focusedElement()
+        if let focus, Self.isPasswordField(focus) { return .passwordField }
+        let role = focus.flatMap { Self.attribute(kAXRoleAttribute, of: $0) as? String }
+        // The Finder and our own history list would swallow a paste without a trace.
+        let needsTextField = ["com.apple.finder", Bundle.main.bundleIdentifier]
+            .contains(NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+        if role.map(Self.notText.contains) == true || (needsTextField && role.map(Self.text.contains) != true) {
             copy(text)
             return .copied
         }
@@ -74,7 +75,18 @@ final class Inserter {
 
     // MARK: Looking at the focused field
 
-    private func focusedElement() -> AXUIElement? {
+    /// An app has asked macOS to hide the keyboard from others, as many terminals do for passwords.
+    nonisolated static var isKeyboardProtected: Bool { IsSecureEventInputEnabled() }
+
+    nonisolated static func isEnteringPassword() -> Bool {
+        isKeyboardProtected || focusedElement().map(isPasswordField) == true
+    }
+
+    nonisolated private static func isPasswordField(_ element: AXUIElement) -> Bool {
+        attribute(kAXSubroleAttribute, of: element) as? String == kAXSecureTextFieldSubrole
+    }
+
+    nonisolated private static func focusedElement() -> AXUIElement? {
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, 0.2)
         guard let value = attribute(kAXFocusedUIElementAttribute, of: system),
@@ -84,7 +96,7 @@ final class Inserter {
         return element
     }
 
-    private func attribute(_ name: String, of element: AXUIElement) -> CFTypeRef? {
+    nonisolated private static func attribute(_ name: String, of element: AXUIElement) -> CFTypeRef? {
         var value: CFTypeRef?
         return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
     }
@@ -92,7 +104,7 @@ final class Inserter {
     /// The one character before the cursor, an empty string at the very start, or nil if the app does not say.
     /// Used so that two dictations in a row do not run together.
     private func characterBefore(_ element: AXUIElement?) -> String? {
-        guard let element, let selection = attribute(kAXSelectedTextRangeAttribute, of: element),
+        guard let element, let selection = Self.attribute(kAXSelectedTextRangeAttribute, of: element),
               CFGetTypeID(selection) == AXValueGetTypeID() else { return nil }
         var range = CFRange()
         guard AXValueGetValue(selection as! AXValue, .cfRange, &range) else { return nil }

@@ -72,6 +72,8 @@ On Windows and Linux, do not dictate into password fields: TinyFlow cannot recog
 
 **Names it gets wrong?** Add them to the dictionary, one per line. `TypeScript` is a word to listen for; `next js => Next.js` replaces one with the other. On the Mac it is in the TinyFlow window; on Windows and Linux, TinyFlow prints where the file is when it starts.
 
+**History (Mac).** Turn it on in the TinyFlow window to find earlier dictations: click one to copy it. You can also keep the audio and listen again. It is off until you turn it on, stays on your Mac, and is deleted after 30 days.
+
 ## More
 
 - [If something is wrong](docs/troubleshooting.md)

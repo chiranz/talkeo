@@ -9,7 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var dictation = Dictation(settings: settings, permissions: permissions)
     private lazy var keys = KeyListener(hotkey: settings.hotkey)
     private lazy var bar = FlowBar(dictation: dictation, settings: settings)
-    private lazy var window = MainWindow(settings: settings, permissions: permissions)
+    private lazy var history = History()
+    private lazy var window = MainWindow(settings: settings, permissions: permissions, history: history)
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var subscriptions: Set<AnyCancellable> = []
     private var timer: Timer?
@@ -23,9 +24,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         keys.onAction = { [weak self] in self?.dictation.handle($0) }
         keys.onPasteLast = { [weak self] in self?.dictation.pasteLast() }
         dictation.onHandsFreeFromBar = { [weak self] in self?.keys.setHandsFree($0) }
-        dictation.onNeedsPermission = { [weak self] in self?.window.show() }
+        dictation.onNeedsPermission = { [weak self] in self?.window.show(.settings) }
+        dictation.onInserted = { [weak self] text, samples, levels in
+            guard let self, self.settings.keepsHistory else { return }
+            self.history.add(text, samples: self.settings.keepsAudio ? samples : [], levels: levels)
+        }
         settings.$hotkey.dropFirst().sink { [weak self] in self?.keys.use($0) }.store(in: &subscriptions)
-        dictation.$phase.sink { [weak self] in self?.showStatus($0) }.store(in: &subscriptions)
+        dictation.$phase.sink { [weak self] in
+            self?.showStatus($0)
+            self?.history.isListening = $0.isListening
+        }.store(in: &subscriptions)
 
         // Locking the screen can hide the key release, so never leave the microphone on behind it.
         let locked = DistributedNotificationCenter.default().publisher(for: .init("com.apple.screenIsLocked"))
@@ -39,11 +47,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         timer = .scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
-        if !permissions.allGranted { window.show() }
+        if !permissions.allGranted { window.show(.settings) }
     }
 
+    func applicationWillTerminate(_ notification: Notification) { history.finish() }
+
     func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        window.show()
+        window.show(permissions.allGranted ? .history : .settings)
         return false
     }
 
@@ -51,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         permissions.refresh()
         keys.update(isAllowed: permissions.accessibility)
         bar.followMouse()
+        history.cleanUpDaily()
     }
 
     private func showStatus(_ phase: Dictation.Phase) {
@@ -67,13 +78,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let item = menu.addItem(withTitle: "Copy Last Dictation", action: #selector(copyLast), keyEquivalent: "")
             item.target = self
         }
-        let open = menu.addItem(withTitle: "Open TinyFlow…", action: #selector(openWindow), keyEquivalent: ",")
-        open.target = self
+        menu.addItem(withTitle: "History…", action: #selector(openHistory), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(withTitle: "Quit TinyFlow", action: #selector(NSApplication.terminate), keyEquivalent: "q")
     }
 
     @objc private func copyLast() { dictation.copyLast() }
-    @objc private func openWindow() { window.show() }
+    @objc private func openHistory() { window.show(.history) }
+    @objc private func openSettings() { window.show(.settings) }
 
     /// A menu bar app has no Edit menu by default, and without one Cmd+V does nothing in its own text fields.
     private static func editMenu() -> NSMenu {
