@@ -262,8 +262,20 @@ span.switch { cursor: default; }
 #mac:checked ~ [data-system="mac"], #windows:checked ~ [data-system="windows"], #linux:checked ~ [data-system="linux"] { display: grid; }
 figure { min-width: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); }
 figcaption { display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: .5rem .5rem 0 1.5rem; color: var(--soft); font-size: 1rem; }
-.copy { min-width: 5.5rem; min-height: 44px; border: 0; border-radius: 12px; background: var(--key-top); color: var(--paper); font: 500 1rem var(--font-sans), sans-serif; cursor: pointer; }
-.copy:hover { background: #383548; }
+/* Press: the button gives. Copied: the word rolls over and the tick draws itself. Then it all rolls back. */
+.copy { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: 0 1rem 0 .875rem; border: 0; border-radius: 12px; background: var(--key-top); color: var(--paper); font: 500 1rem var(--font-sans), sans-serif; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: background .2s, box-shadow .3s, scale .35s var(--ease); }
+@media (hover: hover) { .copy:hover { background: #383548; } }
+.copy:active { scale: .95; transition-duration: .2s, .3s, .08s; }
+.copy[data-copied] { box-shadow: inset 0 0 0 1.5px var(--violet); }
+.copy svg { flex: none; }
+.copy g { transform-origin: center; transition: opacity .2s, transform .35s var(--ease); }
+.copy[data-copied] g { opacity: 0; transform: scale(.6); }
+.check { stroke: #b48cff; stroke-width: 2.2; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; transition: opacity .2s, stroke-dashoffset 0s .2s; }
+.copy[data-copied] .check { stroke-dashoffset: 0; opacity: 1; transition: opacity .05s .08s, stroke-dashoffset .35s .08s var(--ease); }
+.copy > span { display: grid; overflow: hidden; line-height: 1.5; text-align: left; }
+.copy > span > span { grid-area: 1 / 1; transition: opacity .2s, transform .35s var(--ease); }
+.copy:not([data-copied]) span > :last-child { opacity: 0; transform: translateY(100%); }
+.copy[data-copied] span > :first-child { opacity: 0; transform: translateY(-100%); }
 code { font: inherit; }
 pre { padding: .5rem 1.5rem 1.5rem; font: 400 clamp(.875rem, .8rem + .3vw, 1.0625rem)/1.75 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 
