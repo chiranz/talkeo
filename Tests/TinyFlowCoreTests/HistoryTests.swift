@@ -89,6 +89,51 @@ final class HistoryTests: XCTestCase {
         XCTAssertEqual(changed.text, "the Postgres table")
     }
 
+    private func set(_ permissions: Int, _ url: URL) throws {
+        try FileManager.default.setAttributes([.posixPermissions: permissions], ofItemAtPath: url.path)
+    }
+
+    func testAListThatCannotBeReadIsNotOverwritten() throws {
+        let entry = try store.add("one")
+        _ = try store.add("two")
+        let list = root.appendingPathComponent(entry.day).appendingPathComponent("entries.jsonl")
+        try set(0o000, list)
+        XCTAssertThrowsError(try store.change(entry, to: "changed"))
+        XCTAssertThrowsError(try store.delete(entry))
+        try set(0o600, list)
+        XCTAssertEqual(Set(store.load().map(\.text)), ["one", "two"])
+    }
+
+    func testNoRecordingIsLeftWithoutItsText() throws {
+        let entry = try store.add("one")
+        let list = root.appendingPathComponent(entry.day).appendingPathComponent("entries.jsonl")
+        try set(0o400, list)
+        XCTAssertThrowsError(try store.add("two", samples: [Int16](repeating: 0, count: 16_000), levels: [1]))
+        XCTAssertEqual(try names(in: entry.day), ["entries.jsonl"])
+    }
+
+    func testDeletingAfterTheRecordingWasRemovedInFinder() throws {
+        let entry = try store.add("one", samples: [Int16](repeating: 0, count: 16_000), levels: [1])
+        _ = try store.add("two")
+        try FileManager.default.removeItem(at: XCTUnwrap(store.audioURL(of: entry)))
+        try store.delete(entry)
+        XCTAssertEqual(store.load().map(\.text), ["two"])
+    }
+
+    func testDeleteAllDeletesWhatItCan() throws {
+        // Each in turn, because the folders come in any order.
+        for stuck in 0..<4 {
+            let days = try (0..<4).map { try store.add("\($0)", at: Date().addingTimeInterval(Double($0) * -86_400)).day }
+            let folder = root.appendingPathComponent(days[stuck])
+            try set(0o500, folder)
+            defer { try? set(0o700, folder) }
+            XCTAssertThrowsError(try store.deleteAll())
+            XCTAssertEqual(store.load().map(\.text), ["\(stuck)"])
+            try set(0o700, folder)
+            try store.deleteAll()
+        }
+    }
+
     func testHalfWrittenLineLosesOnlyItself() throws {
         let entry = try store.add("before")
         let list = root.appendingPathComponent(entry.day).appendingPathComponent("entries.jsonl")

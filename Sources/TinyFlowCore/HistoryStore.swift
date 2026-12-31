@@ -76,7 +76,13 @@ public final class HistoryStore: @unchecked Sendable {
                 try? files.removeItem(at: url)
             }
         }
-        try append(try encoder.encode(entry), to: list(of: entry.day))
+        do {
+            try append(try encoder.encode(entry), to: list(of: entry.day))
+        } catch {
+            // Without its line the recording could not be seen or deleted.
+            if let audio = audioURL(of: entry) { try? files.removeItem(at: audio) }
+            throw error
+        }
         return entry
     }
 
@@ -84,31 +90,39 @@ public final class HistoryStore: @unchecked Sendable {
         var changed = entry
         changed.text = text
         let line = String(decoding: try encoder.encode(changed), as: UTF8.self)
-        try write(lines(of: entry.day).map { self.entry(from: $0, day: entry.day)?.id == entry.id ? line : $0 }, day: entry.day)
+        // If the list cannot be read, this must fail, not save an empty one.
+        try write(readLines(of: entry.day).map { self.entry(from: $0, day: entry.day)?.id == entry.id ? line : $0 }, day: entry.day)
         return changed
     }
 
     public func delete(_ entry: HistoryEntry) throws {
-        let all = lines(of: entry.day)
+        guard files.fileExists(atPath: list(of: entry.day).path) else { return }
+        let all = try readLines(of: entry.day)
         let kept = all.filter { self.entry(from: $0, day: entry.day)?.id != entry.id }
         if kept.contains(where: { self.entry(from: $0, day: entry.day) != nil }) {
+            // The recording first: if that fails, the entry is still there to try again.
+            if let audio = audioURL(of: entry), files.fileExists(atPath: audio.path) { try files.removeItem(at: audio) }
             try write(kept, day: entry.day)
-            if let audio = audioURL(of: entry) { try files.removeItem(at: audio) }
-        } else if !all.isEmpty {
+        } else {
             try files.removeItem(at: root.appendingPathComponent(entry.day))
         }
     }
 
     public func deleteAll() throws {
-        for day in dayFolders() { try files.removeItem(at: root.appendingPathComponent(day)) }
+        try delete(dayFolders())
     }
 
-    /// Deletes days that are more than `days` ago. One that cannot be deleted does not stop the others.
+    /// Deletes days that are more than `days` ago.
     public func deleteExpired(now: Date = Date()) throws {
         guard let limit = Calendar.current.date(byAdding: .day, value: -Self.days, to: now) else { return }
         let oldest = Self.day(of: limit)
+        try delete(dayFolders().filter { $0 < oldest })
+    }
+
+    /// One that cannot be deleted does not stop the others.
+    private func delete(_ days: [String]) throws {
         var failure: Error?
-        for day in dayFolders() where day < oldest {
+        for day in days {
             do { try files.removeItem(at: root.appendingPathComponent(day)) } catch { failure = error }
         }
         if let failure { throw failure }
@@ -128,9 +142,10 @@ public final class HistoryStore: @unchecked Sendable {
 
     private func list(of day: String) -> URL { root.appendingPathComponent(day).appendingPathComponent("entries.jsonl") }
 
-    private func lines(of day: String) -> [String] {
-        guard let data = try? Data(contentsOf: list(of: day)) else { return [] }
-        return String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init)
+    private func lines(of day: String) -> [String] { (try? readLines(of: day)) ?? [] }
+
+    private func readLines(of day: String) throws -> [String] {
+        String(decoding: try Data(contentsOf: list(of: day)), as: UTF8.self).split(separator: "\n").map(String.init)
     }
 
     private func entry(from line: String, day: String) -> HistoryEntry? {
